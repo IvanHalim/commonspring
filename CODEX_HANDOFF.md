@@ -1,51 +1,13 @@
-# Continue Commonspring in Codex
+# Commonspring v0.3 handoff
 
-This repository contains a working v0.1 foundation. Keep the completed implementation and its rules unless a concrete finding justifies a change.
+Open the repository README for installation. The initial version-2 source archive is preserved. The release archive uses an explicit file manifest independent of Git status. Work stayed local. Existing working data was never used for seeding, migration rehearsal, testing, benchmarks or release verification.
 
-## Start with evidence
+## Resume safely
 
-1. Read `README.md`, `docs/SPECIFICATION.md`, `docs/ARCHITECTURE.md`, `IMPLEMENTATION_STATUS.md`, and `VERIFICATION.md`.
-2. Inspect the existing files, tests, dependency pins, schema, and sample data before editing.
-3. Create a local Git checkpoint if desired. No remote push or deployment is authorized by this handoff.
-4. Install the documented dependencies in an isolated environment and run the full test suite.
-5. Start a fresh synthetic demo and exercise the UI. Inspect mobile layouts and keyboard navigation.
-6. Reproduce any defect before fixing it. Preserve existing behavior covered by the specification, or explicitly document an intentional rule change.
-
-## Suggested next priorities
-
-- Evaluate the interface with an actual community organizer; observe misunderstandings about contributions, reserve goals, and discretionary assistance.
-- Improve browser and accessibility coverage on the user’s target desktop/mobile browsers.
-- Add explicit migration fixtures for future schema versions before changing the schema.
-- Consider stewardship appointment/removal by vote, charter amendments, and allocation of scarce funds only after agreeing the governance model.
-- Add pagination and broader operational tests if the pilot outgrows small local circles.
-- Keep payments, lending, and blockchain settlement separate from v0.1 until their exact purpose and operating requirements are settled.
-
-## Copyable starting prompt
-
-```text
-Audit and improve this existing Commonspring v0.1 project.
-
-First inspect all existing files and completed work. Read README.md,
-docs/SPECIFICATION.md, docs/ARCHITECTURE.md, IMPLEMENTATION_STATUS.md,
-docs/SECURITY_AND_LIMITATIONS.md, and VERIFICATION.md. Reuse the working
-implementation rather than restarting from scratch.
-
-Reproduce the documented setup and run the existing tests. Exercise the browser
-workflow with the synthetic demo accounts, including mobile layout and keyboard
-access. Identify concrete defects or missing acceptance coverage, rank them,
-and fix the important findings with focused regression tests.
-
-Preserve the simulated-money boundary, private-circle authorization, immutable
-voting rules, fixed voter rosters, integer IDR accounting, atomic reservations,
-retry-safe contributions/payouts, and append-only correction history. Do not
-introduce real payments, AI eligibility decisions, lending, investment, or
-blockchain settlement without a separate product decision.
-
-Update the implementation status and verification report to reflect exactly
-what was tested, what changed, and what remains uncertain. Do not push to
-GitHub or publish the application. Leave a runnable project and a clean ZIP.
-```
-
-## Product decisions still needing validation
-
-The prototype intentionally makes explicit choices: non-refundable shared contributions, discretionary grants, a fixed reserve goal, equal member votes, abstentions counting toward quorum, first-finalized reservations, and private clarification handled by stewards. These are testable design hypotheses, not universally optimal mutual-aid rules.
+- Use a temporary simulation file for examples, and only a separate new file for a securely supplied Xendit test business. The disconnected test transport cannot open a network connection. [Operator guide](docs/OPERATIONS.md)
+- Historical schema and fixtures live in `commonspring/schema.sql`, `commonspring/migrations/002.sql` and `tests/fixtures/v1_records.sql`. Migration 003 adds the environment, provider records, security and governance tables, private monthly credit source and indexed summaries.
+- Start at `commonspring/payments.py` for submission and settled effect, `reconciliation.py` for account comparisons, `billing.py` for allocated fee evidence, `protection.py` for TOTP/recovery, and `governance.py` for proposals and prospective obligations. Changes to eligibility must preserve the reservation/uncertainty boundary after a committed outbound claim.
+- Run the backend suite, both local browser suites, the offline benchmark and the archive verification command in the README. Use the synthetic provider suite’s older-snapshot drill before changing restore or replay behavior. [Verification](VERIFICATION.md)
+- The cost model inputs are explicit estimates. Keep a dated measurement and source before changing capacity targets, provider pricing assumptions or staff effort. [Model and limits](docs/COST_AND_SCALING.md)
+- Obtain separately authorized test credentials and reachable callback access before claiming any actual sandbox flow. The public SDK establishes the intended contract. Only provider-side observations can settle account entitlement, asynchronous states, reporting shapes and effective fees. Record the operation, scope, UTC time and redacted evidence for each bounded check.
+- Custody, enforceable provider administration, partner approval, privacy/legal review, independent assessment, an external dispute route and staffing remain external decisions. The current code has no live-money mode. [Readiness register](docs/READINESS.md)

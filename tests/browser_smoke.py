@@ -16,6 +16,8 @@ from urllib.request import urlopen
 
 from playwright.sync_api import expect, sync_playwright
 
+from browser_release import check_release_views
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -81,12 +83,45 @@ def run_browser(base, launch, screenshots):
                 if screenshots:
                     page.screenshot(path=str(screenshots / name), full_page=True)
 
+            import sys
+            sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+            from commonspring.protection import Protection
+            authenticators={}
+            last_step={}
+            def next_code(name):
+                step=int(time.time())//30
+                while step<=last_step.get(name,-1):
+                    time.sleep(.3)
+                    step=int(time.time())//30
+                last_step[name]=step
+                return Protection.code(authenticators[name],step)
+
             def sign_in(name):
                 if page.get_by_role('button', name='Sign out', exact=True).count():
                     page.get_by_role('button', name='Sign out', exact=True).click()
                 expect(page.get_by_role('heading', name='Welcome to your circle.')).to_be_visible()
-                page.locator(f'[data-action="demo-login"][data-email="{name}@commonspring.test"]').click()
+                if name in authenticators:
+                    page.get_by_label('Email',exact=True).fill(name+'@commonspring.test')
+                    page.get_by_label('Password',exact=True).fill('CommonspringDemo1!')
+                    page.locator('summary',has_text='Authenticator or recovery code').click()
+                    page.get_by_label('Code',exact=True).fill(next_code(name))
+                    page.get_by_role('button',name='Sign in',exact=True).click()
+                else:
+                    page.locator(f'[data-action="demo-login"][data-email="{name}@commonspring.test"]').click()
                 expect(page.get_by_role('heading', name='Our shared safety net.')).to_be_visible()
+
+                if name in ('maya','nadia') and name not in authenticators:
+                    go('security')
+                    page.locator('form[data-api="/security/enroll"]').get_by_label('Current password').fill('CommonspringDemo1!')
+                    page.get_by_role('button',name='Set up authenticator').click()
+                    dlg=page.get_by_role('dialog')
+                    authenticators[name]=dlg.locator('code').inner_text()
+                    dlg.get_by_label('Current password').fill('CommonspringDemo1!')
+                    dlg.get_by_label('Authenticator code').fill(next_code(name))
+                    dlg.get_by_role('button',name='Confirm enrollment').click()
+                    expect(dlg.get_by_text('One-use recovery codes',exact=True)).to_be_visible()
+                    page.keyboard.press('Escape')
+                    go('overview')
 
             def go(section):
                 page.locator(f'.nav a[href="#{section}"]').click()
@@ -126,8 +161,16 @@ def run_browser(base, launch, screenshots):
             sign_in('maya')
             open_request(title)
             expect(page.get_by_role('heading', name='Private clarification')).to_be_visible()
-            page.get_by_role('button', name='Record simulated payout').click()
-            page.get_by_role('button', name='Record payout', exact=True).click()
+            page.get_by_role('button', name='Propose simulated payout').click()
+            page.get_by_role('button', name='Propose payout', exact=True).click()
+            expect(page.get_by_text('Signed by Maya Putri (1/2)')).to_be_visible()
+            expect(page.get_by_role('button', name='Execute simulated action')).to_have_count(0)
+            sign_in('nadia')
+            open_request(title)
+            page.get_by_role('button', name='Approve exact proposal').click()
+            page.get_by_role('button', name='Sign proposal', exact=True).click()
+            page.get_by_role('button', name='Execute simulated action').click()
+            page.get_by_role('button', name='Execute action', exact=True).click()
             expect(page.locator('.detail-header .pill')).to_have_text('Paid · simulated')
             go('overview')
             expect(page.locator('.fund-amount')).to_have_text('Rp1.350.000')
@@ -169,6 +212,7 @@ def run_browser(base, launch, screenshots):
             print('PASS: simulator and five mobile views without page overflow', flush=True)
 
             page.set_viewport_size({'width': 1440, 'height': 1080})
+            check_release_views(page, sign_in, go, screenshot)
             page.get_by_role('button', name='Sign out', exact=True).click()
             page.get_by_role('button', name='Create an account', exact=True).click()
             page.get_by_label('Your name').fill('Nora Demo')
@@ -179,6 +223,9 @@ def run_browser(base, launch, screenshots):
             page.get_by_role('button', name='Create a circle', exact=True).first.click()
             page.get_by_label('Circle name', exact=True).fill('Browser test circle')
             page.get_by_label('What brings you together?').fill('A disposable group for checking invitations and shared rules.')
+            page.get_by_role('button', name='Review agreement').click()
+            page.locator('dialog summary').click()
+            expect(page.locator('dialog')).to_contain_text('Stewards never appoint a reviewer')
             page.locator('dialog input[name="accept_rules"]').check()
             page.get_by_role('button', name='Create circle', exact=True).click()
             expect(page.get_by_role('heading', name='Our circle, our agreement.')).to_be_visible()
@@ -192,7 +239,12 @@ def run_browser(base, launch, screenshots):
             page.get_by_role('button', name='Join the circle').click()
             expect(page.locator('.fund-amount')).to_have_text('Rp0')
             expect(page.get_by_text('2 members', exact=True)).to_be_visible()
-            print('PASS: registration, circle creation, invitation, and charter acceptance', flush=True)
+            go('circle')
+            with page.expect_download() as agreement_file:
+                page.get_by_role('link',name='Download text').click()
+            doc=Path(agreement_file.value.path()).read_text()
+            assert 'Agreement version 3' in doc and 'Your recorded acceptance (UTC)' in doc
+            print('PASS: registration, circle creation, invitation, charter acceptance and download', flush=True)
             assert not errors, '\n'.join(errors)
             print(f'Browser checks passed: Chromium {browser.version}; no uncaught JavaScript or HTTP 5xx errors.', flush=True)
         finally:

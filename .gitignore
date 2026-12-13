@@ -7,3 +7,6 @@ data/
 test-results/
 .coverage
 dist/
+
+*.field-key
+*.csbackup

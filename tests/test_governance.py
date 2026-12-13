@@ -61,11 +61,11 @@ class GovernanceTests(BaseCase):
         self.assertEqual(self.svc.finalize("alice", request)["status"], "rejected")
 
     def test_new_members_cannot_vote_on_old_requests(self):
-        other = self.svc.create_circle("alice", CircleCreate(name="Small circle", description="An additional private circle.", accept_rules=True))["id"]
+        other = self.svc.create_circle("alice", CircleCreate(name="Small circle", description="An additional private circle.", accept_rules=True, version=2))["id"]
         for user in ["bob", "cara"]:
-            self.svc.join(user, self.svc.create_invite("alice", other)["token"])
+            self.svc.join(user, self.svc.create_invite("alice", other)["token"], 2)
         request = self.svc.create_request("bob", other, AidRequest(title="A need", category="Other", summary="A sufficiently detailed request.", amount=100))["id"]
-        self.svc.join("dan", self.svc.create_invite("alice", other)["token"])
+        self.svc.join("dan", self.svc.create_invite("alice", other)["token"], 2)
         self.assert_domain(403, lambda: self.svc.vote("dan", request, "yes"))
 
     def test_departure_preserves_denominator_and_existing_vote(self):
@@ -80,7 +80,7 @@ class GovernanceTests(BaseCase):
     def test_rejoin_does_not_restore_old_voting_right(self):
         request = self.request()
         self.svc.leave("cara", self.circle)
-        self.svc.join("cara", self.svc.create_invite("alice", self.circle)["token"])
+        self.svc.join("cara", self.svc.create_invite("alice", self.circle)["token"], 2)
         self.assert_domain(403, lambda: self.svc.vote("cara", request, "yes"))
         self.assertFalse(self.svc.request_detail("cara", request)["can_vote"])
 
@@ -94,7 +94,8 @@ class GovernanceTests(BaseCase):
 
     def test_final_steward_must_transfer_responsibility(self):
         self.assert_domain(409, lambda: self.svc.leave("alice", self.circle))
-        self.svc.promote("alice", self.circle, "cara")
+        nomination = self.svc._v2_seed_nomination("alice", self.circle, "cara")
+        self.svc._v2_seed_endorse("dan", self.circle, nomination["id"])
         self.svc.leave("alice", self.circle)
         self.assertEqual(self.svc.circle_detail("cara", self.circle)["role"], "steward")
 
@@ -118,15 +119,15 @@ class GovernanceTests(BaseCase):
         token = self.svc.create_invite("alice", self.circle)["token"]
         self.clock.advance(7 * 86400)
         self.assert_domain(404, lambda: self.svc.invite_preview(token))
-        self.assert_domain(404, lambda: self.svc.join("bob", token))
+        self.assert_domain(404, lambda: self.svc.join("bob", token, 2))
         self.assert_domain(403, lambda: self.svc.create_invite("bob", self.circle))
 
     def test_circle_member_cap_enforced(self):
-        small = self.svc.create_circle("alice", CircleCreate(name="Limited circle", description="Three people maximum in this circle.", member_cap=3, accept_rules=True))["id"]
+        small = self.svc.create_circle("alice", CircleCreate(name="Limited circle", description="Three people maximum in this circle.", member_cap=3, accept_rules=True, version=2))["id"]
         for user in ["bob","cara"]:
-            self.svc.join(user, self.svc.create_invite("alice", small)["token"])
+            self.svc.join(user, self.svc.create_invite("alice", small)["token"], 2)
         token = self.svc.create_invite("alice", small)["token"]
-        self.assert_domain(409, lambda: self.svc.join("dan", token))
+        self.assert_domain(409, lambda: self.svc.join("dan", token, 2))
 
     def test_reminder_rate_limit(self):
         self.svc.reminders("alice", self.circle)

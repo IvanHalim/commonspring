@@ -38,12 +38,16 @@ class BaseCase(unittest.TestCase):
             conn.executemany("INSERT INTO users VALUES (?,?,?,?,?)", [
                 (u, u.capitalize(), f"{u}@example.test", PASSWORD_HASH, self.clock()) for u in self.users])
         self.circle = self.svc.create_circle("alice", CircleCreate(
-            name="Test circle", description="A test community with fixed rules.", accept_rules=True,
+            name="Test circle", description="A test community with fixed rules.", accept_rules=True, version=2,
             reserve_floor=100, request_cap=5000, monthly_contribution=100,
             quorum_pct=50, approval_pct=75, voting_hours=1))["id"]
         for user in self.users[1:]:
             token = self.svc.create_invite("alice", self.circle)["token"]
-            self.svc.join(user, token)
+            self.svc.join(user, token, 2)
+
+    def appoint(self, member, endorser):
+        nomination = self.svc._v2_seed_nomination("alice", self.circle, member)
+        return self.svc._v2_seed_endorse(endorser, self.circle, nomination["id"])
 
     def request(self, user="bob", amount=300, **overrides):
         data = dict(title="Essential transport", category="Livelihood", summary="Temporary help with essential transport costs.",

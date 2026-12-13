@@ -1,37 +1,26 @@
-# Commonspring v0.1 — implementation status
+# Commonspring v0.3 implementation status
 
-Prepared 7 December 2026. This is a runnable, local proof of concept with persistent SQLite data and a complete simulated assistance workflow.
+## Starting point and stages
 
-## Completed
+The local v0.2 tree passed 89 backend tests and 11 Chromium browser scenarios before v0.3 edits. Its six-account synthetic demo held Rp4,400,000, including Rp950,000 reserved and Rp1,000,000 protected. All runs use separate temporary databases. The v0.2 source archive remains available.
 
-- Account registration, login/logout, password hashing, expiring sessions, and basic login throttling.
-- Multiple private circles, accepted fixed charters, member/steward permissions, expiring single-use invitations, and departures.
-- Whole-rupiah simulated contributions with duplicate-reference protection and private monthly progress.
-- Assistance requests with a shared summary, optional name disclosure, and server-filtered private clarification.
-- Frozen eligible-voter rosters, equal ballots, applicant exclusion, quorum, abstention, exact approval thresholds, deadlines, and explicit finalization.
-- Atomic fund reservation, an explicit unfunded state, later reservation, separate simulated payout, and prevention of duplicate payouts.
-- Append-only cash ledger, linked corrections, reconciliation, permission-aware CSV export, and circle history.
-- Public/private request discussion, in-app notifications, and manual contribution reminders.
-- One reconsideration for an original rejected/expired request.
-- Deterministic fund-capacity simulator with missed contributions and a shared shock.
-- Desktop and mobile interface, opt-in fictional demo, one-command bootstrap, backup command, tests, and Codex continuation guidance.
+| Stage | Acceptance items from the release brief | Evidence to collect |
+| --- | --- | --- |
+| Preserve v1/v2 history and isolate environments | 1–2 | Populated upgrades, source labels, rejected mode changes |
+| Implement provider commands, callbacks and reconciliation | 3–8, 14 | Authenticated transport construction, fixture failures, duplicates, balance differences, restore |
+| Protect privileged accounts, govern changes and record participation | 9–13 | Authentication and role transitions, frozen ballots, UTC periods and confidential case access |
+| Exercise the application and package it | 15–16 | Browser workflows and installation from the extracted source archive |
+| Measure demand, costs and manual work | 17–19 | Local mixed-load measurements and reproducible monthly estimates |
+| Assess readiness | All | Source-backed custody record, ASVS self-assessment, external evidence register |
 
-## Concrete findings fixed during implementation
+Xendit development-key, business-account and callback credentials were absent during baseline inspection. Only documented API calls with explicit test-mode credentials are permitted. Actual sandbox checks and external agreements have separate evidence requirements.
 
-- Departing and rejoining could have restored voting rights on an old roster. Departure now revokes those rights permanently for open requests while preserving existing ballots and the denominator; a regression test covers it.
-- Browser checks exposed an oversized mobile header and grid overflow. Header controls now fit the mobile width, and grid children can shrink while tables scroll within their panels.
-- After account creation, logout retained the registration screen. Logout now returns to sign-in.
-- Invitation preview initially put the invitation token in an API URL. Preview now sends it in a JSON body, so ordinary access logs do not record the token.
-- Origin checks now compare both scheme and host, including rejection of malformed origins. Registration's actual response status matches its documented 201 status.
 
-## Explicit boundaries
+## Implemented and exercised
 
-All money is simulated. There is no custody, settlement, recurring collection, lending, investment, insurance, AI eligibility decision, blockchain integration, or guarantee of assistance. There are no placeholders pretending these integrations exist.
+All five local stages are implemented. Schema 3, test-provider adapters and immutable environment isolation run against disposable files. Historical simulation sources remain readable. Executed evidence by acceptance item appears in the verification report. Browser, workload, security and custody evidence are distinct deliverables.
 
-Charters are fixed for this release. Role removal, member-voted charter amendments, allocation of scarce funds across competing requests, and independent grievance handling require further product decisions. Invitation possession is not verified identity. Current stewards can see private request records.
-
-The project is suitable for local exploration and feedback with fictional data. Its technical checks do not establish financial sustainability, community demand, governance fairness, or production security. See `docs/SECURITY_AND_LIMITATIONS.md` and `VERIFICATION.md` for the precise boundary.
-
-## Continue from here
-
-Start with the demo, then test a new empty circle with a few fictional accounts. Record which rules are confusing and which decisions people find unfair. Use `CODEX_HANDOFF.md` to continue from this implementation without rebuilding it from scratch. No remote repository or deployment is required for the handoff.
+- The financial core, recovery, governance and account tests pass in the local suite. The actual provider sandbox awaits secure credentials and callback access.
+- The three workload scenarios, indexed-query comparison, protected restore drill and configurable monthly estimates are complete. The base model is Rp17,596,911 per month before unpriced external items.
+- The assessment enumerates all 345 ASVS 5.0.0 rows. No independent assessor or live custodian is appointed.
+- The release is packaged from an explicit manifest with its locked offline installer wheels for CPython 3.15 on Apple Silicon. Final extraction and startup evidence is in [the verification report](VERIFICATION.md). Remaining external tasks and prospective responsible roles are listed in [readiness](docs/READINESS.md).

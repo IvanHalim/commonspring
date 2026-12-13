@@ -1,79 +1,47 @@
-# Verification — Commonspring v0.1
+# Commonspring v0.3 verification · 11 December 2026
 
-Verified on 7 December 2026. These are observed checks on this deliverable, not a claim of production readiness.
+## Environment and scope
 
-## Environment
+Apple arm64 macOS 13.4, eight reported logical CPUs, Python 3.15.2, SQLite 3.54.1, FastAPI 0.141.1, cryptography 51.0.1, Playwright 1.62.0 and Chromium 158.0.8127.108. All test databases, accounts, recipients and bank details were synthetic and disposable. The working circle database was not opened. No live or credentialed provider payment was attempted.
 
-- Python 3.12.16 on Linux; SQLite 3.53.1.
-- FastAPI 0.141.1, Starlette 1.6.0, Uvicorn 0.52.1, Pydantic 2.13.4.
-- Runtime and development dependencies installed successfully into a new isolated virtual environment from the pinned requirement files.
-- `pip check`: **No broken requirements found.**
-- Browser: Playwright 1.62.0 with Chromium 158.0.8127.0.
+Before modification the existing v0.2 checkout passed 89 backend tests and eleven Chromium scenarios. The six-account seed had Rp5,000,000 in contributions, Rp600,000 paid, Rp950,000 reserved, Rp1,000,000 protected and Rp2,450,000 available. A directly executed simulator run produced 12 monthly rows.
 
-## Automated backend checks — 58 passed
+## Acceptance matrix
 
-Command:
+| Brief item | Executed evidence | Outcome and scope |
+| --- | --- | --- |
+| 1. Upgrade and history | `test_migration`, `PopulatedV2` | Original v1/v2 records, ballot weights, case evidence, reservations and acceptances preserved. Repeated initialization and interrupted migration covered. |
+| 2. Isolated environments | `test_forged_mismatched_delayed_unknown_and_isolation`, `test_test_only_wire_contract` | Wrong mode/account refused; manual contributions cannot enter a provider file. |
+| 3. Contributions and payouts | `test_exactly_once_concurrent_send_confirm_and_fee`, authority suite, finance browser | Settled test money, eligible signers, applicant exclusion, exact fee and one payout. |
+| 4. Replay and concurrency | Payment concurrency/receipt tests and benchmark | Stable references, duplicate receipts and overlapping workers produce one effect. |
+| 5. Acceptance with lost response | `test_timeout_holds_and_recovery_get_only` | No second send. Reservations survive applicant departure. |
+| 6. Wrong evidence and destination | Invalid callbacks, mismatched business/IDR/principal/account and changed destination/role tests | Reject or quarantine while retaining original cash and approval boundaries. |
+| 7. Timing, fees and reversals | Delayed/expired invoice, payout failure and incoming return, partial/full refund, daily fee allocation tests | Principal, net, unbilled fee holds, allocated fees, retained fees and positive remainder checked. Returns/refunds include fault-injected shapes. |
+| 8. Independent-source comparison | Missing/extra row, provider cash delta, pagination checkpoint and repeated-run tests | Unknown transfers persist as findings; incomplete pages cannot mark a clean run. A separate reviewer resolves with evidence. |
+| 9. Account protection | `test_account_governance_v3`, MFA browser paths | Enrollment, replay, rate limits, codes, password rotation, session revocation and five-minute step-up exercised. |
+| 10. Governance | Frozen replacement, notice/quorum, prospective terms, historical ballot tests | Conflicted voters excluded. Legacy HTTP appointment cannot grant a role. Rule changes retain earlier snapshots. |
+| 11. Cases and escalation | Case/API suites, private fallback and former-member browser paths | Recusal and party-scoped fields enforced; routing preferences retained without external contact. |
+| 12. Monthly credits | UTC boundary, delayed paid event, split circles, three amount examples, partial/full refunds, private hardship tests | One global monthly credit in its financial namespace. Amount due tracked independently. |
+| 13. Voting and privacy | Vote, case and governance suites, source membership and credit isolation tests | No weight or authority derived from payment size, a negative vote, score or case filing. |
+| 14. Protected restore | `test_restore_older_queued_payout_cannot_resend` and benchmark drill | Wrong key rejected. Snapshots taken before the local proposal and after queuing both recover the original executed payout. Roles and audit history survive. Resumption needs reconciliation and review. |
+| 15. Browser flows | `browser_smoke.py`, `browser_finance.py` | Tested member, steward, independent case reviewer and operator flows, narrow layouts, keyboard access, private data and access-denied state. |
+| 16. Release installation | `scripts/verify_release.py` | Disposable extract checks allowlist, CRCs, file bytes, fresh environment, startup, authentication, fund, simulator and tests. See release execution below. |
+| 17. Economics | `test_cost_minimum_tax_distribution_and_growth` and cost scenarios | First-month/minimum billing, no billable activity, small contributions, labor and marginal projections checked. |
+| 18. Scaling | `scripts/benchmark.py` at 100, 1,000 and 10,000 active members | Zero unexpected errors in three short, eight-thread local bursts. Resource use and writer conflicts reported. |
+| 19. Routine operations and overload | Worker/tick, fee-allocation, stale/overload tests, measured manual inventory | Incoming effects continue, outgoing commands pause, durable receipts drain and mandatory approvals remain. |
 
-```sh
-python -m unittest discover -s tests -t . -v
-```
+## Commands and evidence
 
-The final source run completed all 58 tests successfully in 12.589 seconds. Coverage includes:
+- `.venv/bin/python -m unittest discover -s tests -t . -q` passed **110 tests** in 28.191 seconds on the working tree. Tests exercise both known historical schemas and disconnected provider evidence.
+- `.venv/bin/python tests/browser_smoke.py --browser-config /path/to/chrome.json` exercises eleven simulation workflows; `.venv/bin/python tests/browser_finance.py --browser-config /path/to/chrome.json` exercises the separate fixture finance workflow. Browser launch uses temporary loopback servers.
+- `.venv/bin/python scripts/benchmark.py` produced the retained raw timing report. At 1,000 active people the dashboard p95 was 16.258 ms in the recorded burst. At 10,000 people the encrypted restore took 0.56 seconds. Each run verified cash, held funds, one payout, circle isolation and recovery. [Raw results](docs/benchmark_results.json) · [Cost and scaling report](docs/COST_AND_SCALING.md)
+- `python3 scripts/cost_model.py` produced the low/base/high monthly estimates. `.venv/bin/python -m pip check` found no broken runtime requirements. The FastAPI TestClient reports a deprecation notice for its httpx transport. The test client is development-only.
+- `python3 scripts/package_release.py` assembles 88 allowlisted source/manifest files and 19 locked CPython 3.15 Apple Silicon installer wheels. The browser runtime is a separate development dependency. The manifest lists each wheel SHA-256. The locally built native pydantic_core comes from its pinned source release with user-home paths remapped.
 
-- Integer money validation, contribution retry identity, duplicate and concurrent payouts, simultaneous approvals competing for funds, reservation release, linked corrections, and ledger reconciliation.
-- Applicant exclusion, changed ballots, quorum and deadlines, exact approval thresholds, abstentions, frozen rosters, late membership, departure/rejoin, last-steward constraints, and reconsideration.
-- Session expiry and revocation, CSRF, origin scheme/host validation, role and cross-circle access, registration, login throttling, private-field omission, private comments, CSV formula escaping, and invitation preview without URL tokens.
-- Known simulator outcomes and 100 seeded generated scenarios checking conservation of money and nonnegative balances.
+## Release execution
 
-The tests run against temporary databases, including actual concurrent SQLite connections. They do not write to the user's application database.
+On the Apple Silicon test machine, `python3 scripts/verify_release.py` verified all 107 archive entries, including the hashes of the bundled wheels. A clean extraction installed offline in a new virtual environment, started on loopback, authenticated a synthetic member and served the original fund and simulator. All 110 backend tests passed from the extraction. The backup passed its integrity check and the tool refused to overwrite it.
 
-## Browser checks — all five scenario groups passed
+## External checks
 
-Command for a normal Playwright installation:
-
-```sh
-python tests/browser_smoke.py
-```
-
-The script launches its own disposable server and synthetic database, then verifies:
-
-1. Demo login, a contribution changing the visible balance, a ledger entry, and CSV download.
-2. Voting as two different members, finalization, reservation, a steward payout, and the resulting available balance.
-3. New request submission, literal rendering of HTML-like text, private clarification/comments hidden from other members, and public discussion.
-4. Simulator output with 12 exact monthly rows and navigation across all five mobile views without page-level horizontal overflow.
-5. New account registration, creation of a new circle, invitation preview, explicit charter acceptance, and membership joining.
-
-There were **no uncaught JavaScript exceptions or HTTP 5xx responses** in the successful browser run. Desktop screenshots at 1440 × 1080 and mobile-width screenshots at 390 × 844 were also inspected. The mobile check uses a desktop Chromium viewport, not an iPhone or Android device.
-
-The environment's standard Playwright browser download was unavailable. Browser verification therefore used an installed Chromium executable through the script's `--browser-config` option. Browser web security was not disabled. This test setup does not add Node.js or npm as an application dependency.
-
-Optional screenshot capture:
-
-```sh
-python tests/browser_smoke.py --screenshots test-results/screenshots
-```
-
-A custom browser configuration is a JSON file with `executablePath` and an optional `args` array. Ordinarily no custom configuration is needed after `python -m playwright install chromium`.
-
-## Additional checks
-
-- Python source compilation passed.
-- JavaScript syntax check (`node --check commonspring/static/app.js`) passed; Node is only a verification tool here.
-- The backup command produced a database with a passing SQLite integrity check, no foreign-key violations, five demo accounts, and the expected Rp4,400,000 ledger balance.
-- Reusing an existing backup destination failed safely and preserved that file's bytes.
-
-## Release archive checks
-
-- ZIP integrity check passed; all 35 packaged files matched their source bytes.
-- Extracted into a separate directory and ran `python bootstrap.py --demo`. It created a fresh virtual environment, installed the pinned dependencies, seeded five fictional members, and served both the interface and healthy API.
-- Ran all 58 backend tests from the extracted copy using the isolated development environment: **58 passed in 11.333 seconds**.
-- Relative documentation links resolved. Runtime databases, virtual environments, caches, and test screenshots are excluded from the archive.
-- After these checks, only this verification report was updated to record their results; executable source remained unchanged.
-
-## Limits of this evidence
-
-- Windows, macOS, Safari, Firefox, physical mobile devices, screen readers, and a full keyboard/accessibility audit were not tested.
-- There is no load test, independent security review, formal verification, or real-money settlement test.
-- Starlette currently emits a deprecation warning for the pinned `httpx` TestClient adapter. The adapter passed all tests; moving to its newer adapter is future maintenance, not a hidden failed test.
-- No external messaging, payment provider, blockchain, or identity service is implemented or implied to have been tested.
-- Passing tests does not validate the product's social, financial, or governance assumptions. Those need user research with an actual community.
+Actual Xendit sandbox requests, acceptance, settlement, fees, statement semantics, callbacks, reversal/return support and dashboard enforcement remain unexecuted. No private key, binding or approved callback endpoint was supplied. Security evidence is local developer assessment. Independent assessment, custody/legal confirmation, operational dispute routing and staffing remain outstanding. [Readiness register](docs/READINESS.md) · [ASVS matrix](docs/ASVS.md)
