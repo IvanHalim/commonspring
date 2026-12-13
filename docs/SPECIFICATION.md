@@ -1,99 +1,74 @@
-# Commonspring v0.1 — product and rules
+# Commonspring v0.3 rules
 
-## Purpose
+## Fixed agreements and participation
 
-Test whether a small community can understand and operate a shared emergency-assistance fund. The prototype covers a complete member journey with simulated IDR balances. It does not infer need, rank people, lend money, invest pooled funds, promise coverage, or move real money.
+The founding charter records its purpose, monthly guide, per-request cap, reserve goal, quorum, approval threshold, voting window and member limit of 3–50. Founder and invitee inspect the summary and full terms and submit explicit acceptance with the version. Immutable circle-specific documents and dated acceptance events support personal downloads. The original v0.1 charter remains available on upgrade. Each request retains its numeric snapshot and agreement version.
 
-The chosen model is a solidarity fund: contributions become non-refundable shared funds, and eligible assistance takes the form of non-repayable discretionary grants. Contribution history is not a personal withdrawable account. The monthly amount is a guide; missing it does not automatically remove eligibility. Monthly progress uses UTC calendar months in v0.1; displayed event dates use the browser's timezone.
+V1 members may continue their original participation, including requests, voting, contributions and departure, while considering v2. A new request from such a member refers to v1. Spending from every circle requires the v2 controls. Accepting v2 enables stewardship authorization, reviewer enrollment and new community posting. Filing a concern or responding to one's own case is available without v2 consent. The original charter stays readable. Members may propose prospective amendments to the aid cap and an optional future monthly arrangement.
 
-## Circle charter
+## Fund and ballots
 
-The creator becomes the initial steward and explicitly accepts the charter. Invitees must accept it before joining. The creation form sets a monthly guide, reserve goal, per-request cap, quorum, approval threshold, voting duration, and member cap (3–50).
+All amounts are positive whole rupiah at input. Contributions add to the shared simulated fund. The monthly guide and UTC monthly progress create no personal withdrawal entitlement. Assistance is discretionary, non-repayable and conditional. Contributions, cases, activity and appreciation do not affect vote weight or aid eligibility.
 
-Charters are immutable in v0.1, enforced by a database trigger. This is a deliberate bounded implementation of the requirement that rules cannot change during a request. A future charter-amendment workflow needs community approval, effective dates, and explicit member acceptance; it is not hidden in an admin settings screen.
+An applicant may have one open request in voting, approved or unfunded status. At least three active members are needed at submission. The roster is frozen then and excludes the applicant. Each roster member can change their one ballot until closure. The quorum is the ceiling of eligible voters times the quorum percentage. Yes, no and abstain count. Approval requires at least one decisive ballot and the exact inequality `yes * 100 >= approval_pct * (yes + no)`.
 
-## Roles and privacy
+Any active member can finalize after the deadline or when all eligible ballots are present. Missing quorum expires the request. Insufficient support rejects it. A passing vote reserves the full amount if available, otherwise it becomes unfunded. A steward may later reserve it under the same fund limits. An applicant may withdraw an open request. An original rejected or expired request permits one linked reconsideration with a new roster and vote.
 
-| Action | Member | Steward |
+| Fund measure | Definition |
+| --- | --- |
+| Balance B | Signed sum of contributions, payouts and linked reversals |
+| Committed C | Sum of approved, unpaid requests |
+| Protected | Smaller of the fixed reserve goal R and the nonnegative remainder B − C |
+| Available | max(0, B − C − R) |
+
+Approval changes C. Execution of a payout decreases both B and C by the same amount. Competing reservations serialize in finalization order. A correction appends the exact opposite of one original entry, once. It must preserve a nonnegative balance and all outstanding commitments plus their reserve floor. A payout reversal closes the request as reversed. Original entries, ballots and agreements remain in place.
+
+A departure withdraws the applicant’s open requests, releases reservations and revokes future voting on existing open rosters. Already cast ballots and their denominator remain. Rejoining needs a new invite and acceptance and grants ordinary membership. The final steward cannot leave other active members unmanaged. The final active member’s departure revokes unused invitations. A suspension preserves existing requests and reserves, revokes future ballots on open rosters, and prevents a payout to the inactive applicant. The suspended seat counts toward capacity until reinstatement.
+
+## Financial authority
+
+For appointment, removal, replacement or amendment, an active accepting member publishes a reasoned proposal. Nominees, targets and successors are excluded from the fixed electorate. A target cannot propose their own appointment. After 24 hours of notice and a 72-hour vote, at least half the frozen roster and at least two members must cast ballots. Passage requires two yes votes and two thirds of the original eligible roster, rounded up. One ballot may be revised before close. Previously valid ballots survive departure; rejoining cannot restore voting on the old roster. Any active member may finalize after close. Stale changes, conflicted reviewers and insufficient eligible accounts cannot silently gain power. An applicant has a private procedure appeal route. No founder override exists.
+
+A passed amendment records its before and after values, effective time and policy version. Each new request snapshots the applicable version. Accepting revised request rules and opting in to a monthly amount are separate choices. Explicit monthly consent starts the amount in the next UTC month. A private, independently approved reduction or pause retains the original amount. No consent or debt is inferred from older contribution guidance.
+
+In simulation, proposing a payout or reversal records one eligible signature. The immutable action identifies circle, kind, target record, subject, request, signed amount and reason. Each signature binds its digest and proposal ID. A changed reason supersedes the proposal. An appointment or change to the steward roster stales all pending actions. The second account reviews and signs. Either signer explicitly executes. A steward cannot sign their own assistance payout or its reversal. The service rechecks active membership, consent, both signers, payload, source state, reservation and sufficiency in the same write transaction as the ledger movement. Exact retries return the recorded result.
+
+## Private case procedure
+
+Case categories cover assistance procedure, transaction records, steward conduct/conflicts, community conduct and suspected misuse. Separate fields hold the shared allegation, confidential concern, desired remedy, evidence and optional record reference. Filers and respondents can submit private or deliberately shared statements. The case is separate from the financial request and its discussion.
+
+The agreement appoints reviewers through automatic assignment among active, accepting, enrolled ordinary members. Selection favors the fewest open assignments, then enrollment time and account ID. Stewards, parties, declared conflicts and linked participants are excluded. For a request these include the applicant, voters and recorded decision actors. For ledger records they include the parties and recorded signers. For content they include the author. Appeals exclude everyone who decided the initial case.
+
+| From | Actor and operation | Result |
 | --- | --- | --- |
-| View circle, members, fund, public summaries and outcomes | Yes | Yes |
-| Contribute, submit a request, cast an eligible vote | Yes | Yes |
-| Finalize a completed vote | Yes | Yes |
-| View own private request details | Yes | Yes |
-| View other applicants’ private request details | No | Yes |
-| Invite or appoint a steward | No | Yes |
-| Record a reserved payout | No | Yes, except own payout |
-| Record a linked ledger reversal | No | Yes |
-| Override a vote or silently edit ledger history | No | No |
+| Filed | Automatic receipt and classification | Assigned if an eligible reviewer exists, otherwise escalated and unresolved |
+| Assigned | Assigned reviewer acknowledges | Reviewing |
+| Assigned or reviewing | Assigned reviewer classifies urgency | Same stage, revised response target |
+| Reviewing | Assigned reviewer records reasons and a permitted remedy | Decided, remedy pending |
+| Decided | Assigned reviewer completes a validated domain remedy | Closed, completion recorded |
+| Assigned, reviewing or decided | Reviewer recuses | Reassigned or unresolved |
+| Active merits review | Party files a reasoned conflict challenge | Review paused for a separate eligible checker, or unresolved if unavailable |
+| Conflict check | Checker upholds or dismisses with shared reasons | Challenged reviewer excluded and reassigned, or prior stage resumed |
+| Decided or closed, initial round | Either party appeals | New round, separate assignment or unresolved |
+| Escalated | Either party retries | Eligible reviewer or checker assigned, or remains unresolved |
+| Any party’s case | Request outside fallback | Request audited, current assignment retained |
 
-Circle access requires active membership on every HTTP route. Ordinary members see de-identified fund movements for other members. Individual ballots are not exposed to other members; aggregate tallies are visible. Pseudonymous applicants remain pseudonymous in their comments. Small groups can still infer identities from context; the app does not promise anonymity.
+A checker receives only the challenge and challenged reviewer’s name plus routing metadata. A checker may recuse. A party cannot repeatedly relitigate the same dismissed challenge against the same reviewer in that round. Reviewers losing membership, enrollment or eligibility are reassigned. A successor reviewing an unfinished outcome must acknowledge and reason their own decision. An appeal pauses any uncompleted initial remedy. Earlier outcomes and completed operations remain in the timeline.
 
-Private text is returned only to the applicant and current stewards. The client does not merely hide it with CSS. Attachments are outside scope; private text clarification provides the v0.1 workflow without file-storage complexity.
+The initial response target is measured from filing, or from appeal for a new round. Standard is 72 hours and urgent is 24 hours. Overdue is calculated on read while awaiting a response. Suspected financial misuse is always urgent, receives a priority event and appears first among open cases. There is no background monitoring. The agreed fallback is a mutually chosen independent person or organization, contacted outside the app only by willing participants. An unresolved case cannot be closed by an interested administrator.
 
-## Assistance and decisions
+Correction and reconsideration remedies send a neutral operational reference to eligible stewards or the applicant. Completion verifies the actual linked reversal or fresh request. A moderation remedy records a reason and changes only the relevant content or membership. Reinstatement and restoration refer to the original restriction. Private case content never appears in the feed or a general reputation display.
 
-1. At least three active members are required to submit a request.
-2. Each applicant may have only one request in `voting`, `approved`, or `unfunded` state at a time.
-3. The amount must be a positive integer number of rupiah, no greater than the circle’s cap.
-4. Submission fixes the amount, summary, private text, rule values, deadline, and eligible roster. The roster contains active members other than the applicant.
-5. Each eligible member has one ballot: `yes`, `no`, or `abstain`. A member may update that ballot while voting is open.
-6. Required quorum is `ceil(eligible_count × quorum_pct / 100)`. All three ballot types count toward quorum.
-7. Approval requires at least one yes/no ballot and `yes × 100 >= approval_pct × (yes + no)`. Abstentions do not enter the approval denominator. All-abstain votes cannot approve assistance.
-8. Finalization is an explicit member action. It is permitted after the deadline or once every eligible voter has cast a ballot. Reaching quorum alone does not permit premature closure.
-9. With no quorum, the result is `expired`. With quorum but no sufficient support, it is `rejected`.
-10. A passing vote becomes `approved` only if funds can be reserved. Otherwise it becomes `unfunded`. A steward can retry funding when resources become available; the vote is preserved.
-11. Any active member may finalize; only a steward may fund or record a payout. A steward cannot record their own payout.
-12. No scheduler silently closes ballots. The interface shows when finalization is available; refresh to see changes made in other sessions.
+## Community and simulation
 
-An original rejected or expired request can have one reconsideration, creating a linked request with a fresh vote. The original record stays intact. An appeal cannot itself be appealed in v0.1. Unfunded requests use funding retries or withdrawal instead.
+Profiles expose a display name, role and joining date within an active shared circle. Introduction, interests, skills and offers are private by default, with explicit sharing to active peers. Affiliations, activity histories and assistance history have no profile fields. The feed includes offers, nonfinancial help requests, events, resources, updates and steward announcements. Posts and comments use newest-first pages of ten, ordered by creation time and insertion order. Help status is author-reported. Thanks is a unique per-account, per-item appreciation. No cumulative scores are computed.
 
-## Accounting
+The existing deterministic simulator applies monthly contributions, missed contributors, whole-grant funding, the reserve goal and an optional shared shock. It reports monthly inflow, paid and unmet amounts and closing balance. It runs independently of membership decisions and the real ledger.
 
-All amounts are integer IDR. The canonical financial record is an append-only cash-movement ledger, not a mutable balance column. This is a cash ledger, not a full general-purpose double-entry accounting system.
+## Provider test money and participation
 
-Let `B` be the signed sum of ledger entries, `C` the total amount of approved but unpaid requests, and `R` the fixed reserve goal:
+Each database binds one financial environment and account. A provider intent, browser return or callback cannot fund a circle. A validated product read and matching settled source transaction determine gross, fee, net and source time. A lost outbound response retains the reference and reservation. Test payouts bind the applicant, request, IDR amount, destination version, policy and fee cap. Two MFA stewards authorize and the durable worker revalidates before dispatch. Returns and refunds need separately sourced evidence and two reviewed signatures. Ordinary members see their own payment progress. The members-only ledger masks other members. Operators see redacted discrepancy evidence and cannot acquire voting or financial authority from that role.
 
-```text
-balance             = B
-committed           = C
-protected_reserve   = min(R, max(0, B - C))
-available           = max(0, B - C - R)
-```
+Each member receives one private consistency point per UTC month with at least one remaining confirmed positive contribution in the bound environment. The date is the posting time in simulation or verified provider paid time for a collection. Each source retains original and remaining principal and circle; the unique credit spans all circles in that database. The final full reversal removes the credit and records why. Earlier credits persist across missed months and approved pauses. Points never enter vote weight, eligibility, permissions or dispute decisions. An agreed amount is fulfilled only to the extent separately paid or adjusted.
 
-Contributions add positive ledger entries. Approval reserves funds by changing request status; it does not reduce the balance. Payout inserts one negative ledger entry and changes the request to paid within the same transaction. Its reservation then disappears. Consequently payout does not change availability a second time.
-
-When the fund is below its reserve goal, the UI displays only the reserve actually present, and new assistance cannot be funded until the goal is met. A reserve goal does not create money.
-
-All changes acquire `BEGIN IMMEDIATE` before checking state and balances. A second writer must observe the first writer’s committed result. This prevents simultaneous approvals from reserving the same money. Retrying a contribution with the same reference and amount returns the original entry; using the reference with different details fails. Each request can have only one payout entry, protected by both the service and a unique database index.
-
-Corrections are exact reversals linked to original entries. A reversal may happen only once and cannot itself be reversed. It cannot make the balance negative or consume existing reservations and their reserve floor. Reversing a payout closes the request as `reversed`; recording a corrected payout requires a new request and decision. A reversal is an accounting correction, not an ordinary refund entitlement.
-
-## Lifecycle
-
-```mermaid
-flowchart TD
-  V["Voting"] -->|"Deadline without quorum"| E["Expired"]
-  V -->|"Threshold missed"| N["Rejected"]
-  V -->|"Vote passes; funds available"| A["Approved and reserved"]
-  V -->|"Vote passes; insufficient funds"| U["Unfunded"]
-  U -->|"Steward reserves funds"| A
-  A -->|"Steward records payout"| P["Paid"]
-  P -->|"Linked correction"| R["Reversed"]
-  V -->|"Applicant withdraws"| W["Withdrawn"]
-  U -->|"Applicant withdraws"| W
-  A -->|"Applicant withdraws"| W
-```
-
-## Departure and invitation rules
-
-Invitations are single-use random tokens, stored as hashes, valid for seven days. Their URLs use fragments and preview/acceptance send the token in a JSON body, keeping it out of ordinary URL access logs. Anyone possessing an unused token can accept it after signing in; send it privately. The token is not bound to an email address in v0.1.
-
-Leaving withdraws the member’s open requests and releases their reservations. Contributions and historical records remain. Existing votes and the frozen denominator remain; uncast voting rights on open requests are revoked and are not restored by rejoining. Rejoining starts as an ordinary member and does not restore stewardship. A last steward with remaining members must appoint another steward before leaving. If the final member leaves, unused invitations are revoked.
-
-## Simulator
-
-The simulator is a pure calculation with no database writes. It uses fixed monthly amounts, whole-grant funding, a reserve goal, a rounded-up number of missed contributors, and an optional one-month increase in requests. Contributions arrive before requests. Unmet requests do not roll forward. It models neither individual eligibility nor voting, fees, income distributions, returns, fraud, correlations, or probabilities. It illustrates funding capacity; it does not estimate solvency confidence or price insurance.
-
-## Deliberately deferred
-
-Real payments and custody; lending and investments; guaranteed benefits; multi-currency and cross-circle transfers; blockchain settlement; identity verification; recurring payment collection; automatic expiration jobs; email/push delivery; attachments; charter amendment voting; account recovery; reputation scoring; AI decisions; and a generalized actuarial model.
+The members-only history describes requests opened in the previous 90 days. Denominator includes all states, including withdrawn; the passed-decision count can overlap awaiting-payout, unfunded and paid states. Mean time to decision and oldest pending age are reported per status. Current counts are not a promise of outcomes, anonymity or response times.

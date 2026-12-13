@@ -4,25 +4,11 @@ from fastapi.testclient import TestClient
 
 from commonspring.app import create_app
 from commonspring.schemas import CircleCreate
-from .support import BaseCase, PASSWORD
+from .api_support import ApiCase
+from .support import PASSWORD
 
 
-class APITests(BaseCase):
-    def setUp(self):
-        super().setUp()
-        self.app = create_app(self.path, clock=self.clock)
-        self.client = TestClient(self.app)
-        self.addCleanup(self.client.close)
-        self.sign_in("alice")
-
-    def sign_in(self, user):
-        result = self.client.post('/api/login', json={"email": f"{user}@example.test", "password": PASSWORD})
-        self.assertEqual(result.status_code, 200)
-        self.csrf = result.json()["csrf_token"]
-
-    def post(self, path, data=None):
-        return self.client.post('/api' + path, json=data or {}, headers={"X-CSRF-Token": self.csrf})
-
+class APITests(ApiCase):
     def test_session_cookie_and_security_headers(self):
         response = self.client.post('/api/login', json={"email":"alice@example.test","password":PASSWORD})
         cookie = response.headers["set-cookie"].lower()
@@ -90,7 +76,7 @@ class APITests(BaseCase):
         self.assertEqual(self.post(f'/requests/{request}/comments', {"body":"A private question","audience":"private"}).status_code,403)
 
     def test_cross_circle_access_blocked_across_routes(self):
-        private = self.svc.create_circle('alice', CircleCreate(name='Private circle', description='An isolated private fund.', accept_rules=True))["id"]
+        private = self.svc.create_circle('alice', CircleCreate(name='Private circle', description='An isolated private fund.', accept_rules=True, version=2))["id"]
         self.svc.contribute('alice', private, 100, 'private-contribution')
         self.sign_in('bob')
         for path in [f'/api/circles/{private}', f'/api/circles/{private}/ledger.csv']:
@@ -154,7 +140,10 @@ class APITests(BaseCase):
                 self.assertEqual(anonymous.get(path).status_code,401)
 
     def test_unsafe_content_type_and_host_rejected(self):
-        self.assertEqual(self.client.post('/api/login',content='x=1').status_code,415)
+        rejected = self.client.post('/api/login',content='x=1')
+        self.assertEqual(rejected.status_code,415)
+        self.assertEqual(rejected.headers['cache-control'],'no-store')
+        self.assertIn("frame-ancestors 'none'",rejected.headers['content-security-policy'])
         self.assertEqual(self.client.get('/api/health',headers={'Host':'untrusted.example'}).status_code,400)
 
     def test_notification_read_and_departure(self):

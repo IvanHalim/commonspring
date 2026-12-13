@@ -6,6 +6,17 @@ from .support import BaseCase
 
 
 class FundTests(BaseCase):
+    def setUp(self):
+        super().setUp()
+        self.appoint("cara", "dan")
+
+    def signed(self, proposal, second="cara"):
+        self.svc.authorize(second, proposal["id"], proposal["digest"])
+        return proposal
+
+    def execute(self, proposal, user="alice"):
+        return self.svc.authorize(user, proposal["id"], proposal["digest"], execute=True)
+
     def test_contribution_idempotency_and_payload_conflict(self):
         first = self.contribute(1000)
         replay = self.contribute(1000)
@@ -25,7 +36,7 @@ class FundTests(BaseCase):
         self.assertEqual(self.funds()["balance"], 1000)
         self.assertEqual(self.funds()["committed"], 300)
         self.assertEqual(self.funds()["available"], 600)
-        self.svc.pay("alice", request)
+        self.execute(self.signed(self.svc.pay("alice", request)))
         self.assertEqual(self.funds()["balance"], 700)
         self.assertEqual(self.funds()["committed"], 0)
         self.assertEqual(self.funds()["available"], 600)
@@ -34,8 +45,9 @@ class FundTests(BaseCase):
     def test_duplicate_payment_cannot_deduct_twice(self):
         self.contribute()
         request = self.approve()
-        self.svc.pay("alice", request)
-        self.assertTrue(self.svc.pay("alice", request)["replayed"])
+        action = self.signed(self.svc.pay("alice", request))
+        self.execute(action)
+        self.assertTrue(self.execute(action)["replayed"])
         self.assertEqual(self.funds()["balance"], 700)
         with self.db.transaction() as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM ledger WHERE kind='payout'").fetchone()[0], 1)
@@ -43,11 +55,12 @@ class FundTests(BaseCase):
     def test_concurrent_duplicate_payments(self):
         self.contribute()
         request = self.approve()
+        action = self.signed(self.svc.pay("alice", request))
         barrier = Barrier(2)
 
         def payout():
             barrier.wait()
-            return self.svc.pay("alice", request)
+            return self.execute(action)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: payout(), range(2)))
@@ -105,8 +118,9 @@ class FundTests(BaseCase):
         self.contribute()
         request = self.approve("alice")
         self.assert_domain(403, lambda: self.svc.pay("alice", request))
-        self.svc.promote("alice", self.circle, "cara")
-        self.svc.pay("cara", request)
+        self.appoint("dan", "cara")
+        action = self.signed(self.svc.pay("cara", request), "dan")
+        self.execute(action, "cara")
         self.assertEqual(self.funds()["balance"], 700)
 
     def test_correction_preserves_original_and_is_idempotent(self):
@@ -114,6 +128,8 @@ class FundTests(BaseCase):
         reversal = self.svc.reverse("alice", self.circle, original["id"], "Mistyped a synthetic contribution.")
         replay = self.svc.reverse("alice", self.circle, original["id"], "Mistyped a synthetic contribution.")
         self.assertEqual(reversal["id"], replay["id"])
+        self.execute(self.signed(reversal))
+        self.assertTrue(self.execute(replay)["replayed"])
         self.assertEqual(self.funds()["balance"], 0)
         self.assertTrue(self.funds()["reconciled"])
         self.assertEqual(len(self.svc.ledger("alice", self.circle)), 2)
@@ -127,8 +143,8 @@ class FundTests(BaseCase):
     def test_payout_reversal_closes_request_and_reconciles(self):
         self.contribute()
         request = self.approve()
-        payout = self.svc.pay("alice", request)
-        self.svc.reverse("alice", self.circle, payout["id"], "The simulated payout was recorded incorrectly.")
+        payout = self.execute(self.signed(self.svc.pay("alice", request)))
+        self.execute(self.signed(self.svc.reverse("alice", self.circle, payout["id"], "The simulated payout was recorded incorrectly.")))
         self.assertEqual(self.funds()["balance"], 1000)
         self.assertEqual(self.svc.request_detail("bob", request)["status"], "reversed")
         self.assert_domain(409, lambda: self.svc.pay("alice", request))

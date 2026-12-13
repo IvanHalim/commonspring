@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.3.0 · 11 December 2026
+
+- Added isolated provider test money, durable commands, validated callbacks and independent transaction/balance reconciliation.
+- Added MFA, one-use recovery, session management, destination approval, workload controls, encrypted backup and restoration quarantine.
+- Added bounded governance ballots, prospective agreements, private adjustments, escalation routing preferences, request history and one equal credit per UTC contribution month.
+- Added a custody decision, provider evidence matrix, security self-assessment, cost model, measured workloads and separate external readiness requirements.
+
+## 0.2.0 · 10 December 2026
+
+- Added an additive, atomic schema upgrade, immutable versioned agreements, explicit acceptance events, personal downloads and submission agreement references.
+- Added exact-payload proposals, two-account signatures and separate execution for simulated payouts and reversals. Established steward appointments require co-authorization. Founder and migrated circles have an explicit setup phase.
+- Added private complaints, scoped party statements, conflict challenges, separate conflict checking, response targets, reasoned decisions, tracked remedies and an independent appeal. Former and suspended members retain personal case access.
+- Added opt-in community profiles, a paginated circle feed, announcements, nonfinancial help status, appreciation, comments, reporting, audited moderation and appeal.
+- Preserved v0.1 voting, reservation accounting, retry-safe contributions, request reconsideration and the deterministic simulator. Hardened notification visibility after role changes and isolated internal ledger references from member-supplied references.
+- Expanded the opt-in synthetic demo to six accounts. Fresh seeding is all-or-nothing. Existing demo databases are preserved.
+- Updated the responsive interface, skip navigation, narrow-width layout, migration fixtures, browser and domain checks, and repeatable release packaging.
+
+### Intentional API changes
+
+Creating a circle or accepting an invitation requires `version: 2` and `accept_rules: true`. Use the agreement preview first. The existing payout and reversal endpoints now return proposals. A second eligible account posts the digest to the approval endpoint, then a signer posts it to execution. The existing promotion endpoint creates a nomination. The separate endorsement endpoint grants the role.
+
+## 0.1.0
+
+Initial local simulation with private circles, accounts, fixed charters, invitations, contributions, assistance ballots, reservations, single-steward payout recording, linked reversals, discussions, in-app notifications and a deterministic simulator.

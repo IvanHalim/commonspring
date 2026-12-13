@@ -1,0 +1,197 @@
+// Circle community, private cases and approval views share the original app shell.
+export function circleTools({state, api, esc, time, date, money, initials, heading, showModal, modal,
+                            actions, errorSlot, refresh, toast, confirmAction}) {
+  const cpath = () => '/circles/' + encodeURIComponent(state.circleId);
+  const button = (label, action, attrs = '') => `<button type="button" class="btn small-btn" data-action="${action}" ${attrs}>${esc(label)}</button>`;
+  const link = (label, hash) => `<a class="btn small-btn" href="#${esc(hash)}">${esc(label)}</a>`;
+  const panel = (title, html) => `<section class="panel panel-pad"><h2>${esc(title)}</h2><div class="mt-16">${html}</div></section>`;
+  const note = text => `<p class="field-help">${esc(text)}</p>`;
+  const options = values => values.map(([value,label]) => `<option value="${esc(value)}">${esc(label)}</option>`).join('');
+  const select = (label, name, values) => `<label class="field">${esc(label)}<select name="${name}">${options(values)}</select></label>`;
+  const area = (label, name, value = '', min = 1, max = 2000) =>
+    `<label class="field">${esc(label)}<textarea name="${name}" minlength="${min}" maxlength="${max}" ${min ? 'required' : ''}>${esc(value)}</textarea></label>`;
+  const check = (label, name, checked = false, required = false) =>
+    `<label class="check-label"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''} ${required ? 'required' : ''}> ${esc(label)}</label>`;
+  const form = (kind, contents, submit, attrs = '') => `<form data-form="v2-${kind}" ${attrs}>${errorSlot}${contents}${actions(submit)}</form>`;
+  const idAttr = id => `data-id="${esc(id)}"`;
+  const wrap = items => `<div class="tool-actions">${items.filter(Boolean).join('')}</div>`;
+  const types = {offer:'Offer of help', help:'Nonfinancial help request', event:'Event', resource:'Resource', update:'General update', announcement:'Announcement', comment:'Comment'};
+  const categories = {assistance:'Assistance procedure',transaction:'Transaction record',steward:'Steward conduct or conflict',conduct:'Community conduct',misuse:'Suspected financial misuse'};
+  const remedies = {explanation:'Document an explanation',correction:'Track a linked ledger correction',reconsideration:'Request a fresh reconsideration vote',hide:'Hide reported content',restore:'Restore moderated content',suspend:'Suspend circle access',reinstate:'Reinstate access on appeal'};
+  const stages = {conflict:'Paused for independent conflict check',assigned:'Awaiting acknowledgement',reviewing:'In review',decided:'Decision recorded · remedy pending',closed:'Remedy completed',escalated:'Unresolved · independent review needed'};
+  const stepNames = {'rule-conflict':'Rule on conflict',acknowledge:'Acknowledge case',statement:'Add a statement',urgency:'Classify urgency',challenge:'Declare or challenge a conflict',decide:'Record outcome',complete:'Complete remedy',appeal:'Appeal decision',escalate:'Request independent fallback',retry:'Retry internal assignment'};
+  const profileFields = {introduction:'Introduction',interests:'Interests',skills:'Skills',offers:'Help offered'};
+
+  function agreement(doc) {
+    return `<div class="agreement"><p class="eyebrow">Agreement v${doc.version}</p><p class="agreement-summary">${esc(doc.summary)}</p><p class="small">${esc(doc.limits)}</p><details><summary>Read the full agreement</summary><p>${esc(doc.purpose)}</p><ol class="charter-list">${doc.rules.map(rule => '<li>'+esc(rule)+'</li>').join('')}</ol></details></div>`;
+  }
+  function agreementLinks(channel) {
+    const versions = [...new Set(channel.versions.map(v => v.version))];
+    return versions.map(v => `<div class="agreement-file"><span>Version ${v} · accepted ${channel.versions.filter(a => a.version === v).map(a => time(a.accepted_at)).join(', ')}</span> ${button('View agreement','v2-agreement',`data-circle="${esc(channel.id)}" data-version="${v}"`)} <a href="/api/circles/${esc(channel.id)}/agreements/${v}?download=true" download>Download text</a></div>`).join('');
+  }
+  function reportButton(kind, id, label = 'Report privately') {
+    return button(label,'v2-file',`data-circle="${esc(state.circleId)}" data-kind="${kind}" data-record="${esc(id)}"`);
+  }
+  function circlePage(channels) {
+    const c = state.circle, steward = c.role === 'steward', g = c.governance;
+    const channel = channels.find(ch => ch.id === c.id);
+    const memberName = id => c.members.find(m => m.id === id)?.name || 'Member';
+    let directory = c.members.map(m => `<div class="member-row"><div class="flex"><span class="avatar">${esc(initials(m.name))}</span><div><button class="inline-link" data-action="v2-member" ${idAttr(m.id)}>${esc(m.name)}</button><p>${esc(m.role)} · joined ${date(m.joined_at)}</p></div></div>${steward && m.role === 'member' ? button('Nominate','promote',idAttr(m.id)+' data-name="'+esc(m.name)+'"') : ''}</div>`).join('');
+    const rules = agreement(c.agreement) + (c.accepted_current ? '' : form('accept',check('I accept agreement version '+c.agreement.version+' for this circle.','accept_rules',false,true),'Accept agreement')) + (channel ? agreementLinks(channel) : '');
+    const setup = note(g.eligible+' accepting stewards. Steward appointments, replacements and removals require a noticed member ballot.')+link('Open governance','governance');
+    const review = `<p>Ordinary members can volunteer for case review. The app assigns a reviewer outside the parties and known conflicts. Reviewers acknowledge cases, hear statements and give reasons. Stewards manage invitations, reservations and two-account fund actions.</p>${!steward ? button(c.reviewer ? 'Leave reviewer pool' : 'Volunteer for review','v2-volunteer') : ''}`;
+    return heading('Our circle, our agreement.',c.description,steward ? button('Invite a member','invite') : '') +
+      wrap([link('Community feed','feed'),link('Fund ledger','ledger'),link('Private cases','cases'),link('Edit my profile','profile')])+
+      `<div class="two-col mt-24"><div class="stack">${panel('Member agreement',rules)}${panel('Stewards and reviewers',review+setup)}${panel('Announcements',c.announcements.length ? c.announcements.map(p => `<p class="post-text">${esc(p.body)}</p>${link('Open announcement','post/'+p.id)}`).join('') : note('No announcements yet.'))}</div><div class="stack">${panel('Member directory',directory)}${panel('Circle history','<div class="audit-list">'+c.audit.map(a=>`<div class="audit-line">${esc(a.event.replaceAll('.',' '))}<small>${time(a.created_at)}</small></div>`).join('')+'</div>')}${panel('Membership',note('Leaving withdraws your open requests and releases reservations. Your own agreements and case channel remain available.')+wrap([button('Leave this circle','leave'),steward && button('Send contribution reminder','reminders')]))}</div></div>`;
+  }
+
+  function profilePage(p) {
+    const contents = `<label class="field">Display name<input name="name" value="${esc(p.name)}" minlength="2" maxlength="60" required></label>`+
+      Object.entries(profileFields).map(([key,label]) => area(label,key,p[key],0,key==='introduction'?500:240)).join('')+
+      check('Share these optional details with active members of my circles.','shared',p.shared)+
+      note('Your display name, circle role and join date appear in that circle’s directory. Optional details are private until you share them.');
+    return heading('My profile','Choose what your circle peers can see.')+panel('Community profile',`<form data-form="v2-profile">${errorSlot}${contents}<button class="btn primary" type="submit">Save profile</button></form>`);
+  }
+  function pager(result, base) {
+    return wrap([result.page>1 && link('Newer',base+'/'+(result.page-1)),result.more && link('Older',base+'/'+(result.page+1))]);
+  }
+  function contentItem(p, detail = false) {
+    const id = idAttr(p.id);
+    return `<article class="panel panel-pad feed-item"><div class="between"><strong>${esc(types[p.kind])}</strong><span class="small">${time(p.created_at)}</span></div><p class="post-text">${esc(p.body)}</p><p class="small muted">${esc(p.name)}${p.edited_at ? ' · edited' : ''}${['offer','help'].includes(p.kind) ? ' · '+esc(p.status)+' (author reported)' : ''}${p.appreciated && p.mine ? ' · Appreciation received' : ''}</p>${wrap([
+      !detail && p.kind!=='comment' && link('Open discussion','post/'+p.id),
+      !p.mine && (p.thanked ? '<span class="pill">Thanked</span>' : button('Say thanks','v2-thank',id)),
+      p.mine && button('Edit','v2-edit',id),p.mine && button('Delete','v2-delete',id),
+      p.mine && ['offer','help'].includes(p.kind) && button('Change status','v2-status',id),
+      reportButton(p.kind==='comment'?'comment':'post',p.id)
+    ])}</article>`;
+  }
+  function feedPage(result) {
+    const write = button('Create a post','v2-post');
+    return heading('Community feed','Offers, events and everyday help in your circle.',write)+
+      `<div class="stack">${result.items.map(p=>contentItem(p)).join('') || panel('No posts yet',note('Share an offer or ask for nonfinancial help.'))}</div>`+pager(result,'feed');
+  }
+  function postPage(result) {
+    return link('Back to feed','feed')+heading('Post discussion','Visible to active members of this circle.')+contentItem(result.post,true)+
+      panel('Comments',`<div class="stack">${result.items.map(p=>contentItem(p,true)).join('') || note('No comments yet.')}</div>${pager(result,'post/'+result.post.id)}<form data-form="v2-comment" ${idAttr(result.post.id)}>${errorSlot}${area('Comment','body')}<button class="btn primary" type="submit">Add comment</button></form>`);
+  }
+  function proposals(list) {
+    if (!list.length) return panel('Pending authorizations',note('No simulated fund proposals awaiting signatures or execution.'));
+    return panel('Pending authorizations',list.map(a=>{
+      const p=a.payload, attrs=idAttr(a.id)+' data-digest="'+esc(a.digest)+'"';
+      const member = state.circle.members.find(m=>m.id===p.subject);
+      return `<article class="proposal"><h3>${p.kind==='payout'?'Simulated payout':'Linked reversal'} · ${money(Math.abs(p.amount))}</h3><p>${p.amount<0?'Deduct from':'Add to'} the simulated balance · ${esc(member?.name || 'Former member')}</p><p class="small">${esc(p.reason)}</p><details><summary>Exact action and reference</summary><pre>${esc(JSON.stringify(p,null,2))}</pre><small>SHA-256 ${esc(a.digest)}</small></details><p>Signed by ${a.signers.map(s=>esc(s.name)).join(', ')} (${a.signers.length}/2)</p>${wrap([a.can_sign && button('Approve exact proposal','v2-sign',attrs),a.can_execute && button('Execute simulated action','v2-execute',attrs)])}</article>`;
+    }).join(''));
+  }
+  function caseList(result,channels) {
+    return heading('Private cases','File a concern, follow your own cases, or respond as an assigned reviewer.')+
+      panel('Your case channels',channels.map(c=>`<div class="channel"><strong>${esc(c.name)}</strong>${!c.active?' · Former or restricted membership':''} ${button('Open a private case','v2-file',`data-circle="${esc(c.id)}"`)}${!c.active?agreementLinks(c):''}</div>`).join('')||note('A case channel is available once you have belonged to a circle.'))+
+      panel('Cases you can access',result.items.map(r=>`<div class="member-row"><div><strong>${esc(categories[r.category])}</strong><p>${esc(stages[r.stage])} · ${r.round===2?'Appeal':'Initial review'} · ${esc(r.urgency)}${r.overdue?' · Target overdue':''}</p></div>${link('View case','case/'+r.id)}</div>`).join('')||note('You have no cases or review assignments.'))+pager(result,'cases');
+  }
+  function casePage(r) {
+    const reviewer=r.role==='review', active=['assigned','reviewing','decided'].includes(r.stage);
+    const step = k=>button(stepNames[k],'v2-step',`data-step="${k}" ${idAttr(r.id)}`);
+    if(r.role==='conflict_check') {
+      return link('All private cases','cases')+heading('Independent conflict check','Decide whether the assigned reviewer may continue.')+
+        panel('Challenge concerning '+r.challenged_name,'<p class="post-text">'+esc(r.challenge_reason)+'</p>'+
+          wrap([step('rule-conflict'),button('Recuse from conflict check','v2-step',`data-step="challenge" ${idAttr(r.id)}`)]));
+    }
+    const controls=wrap([r.stage!=='closed' && step('statement'), reviewer && r.stage==='assigned' && step('acknowledge'),
+      reviewer && ['assigned','reviewing'].includes(r.stage) && step('urgency'), reviewer && r.stage==='reviewing' && step('decide'),
+      reviewer && r.stage==='decided' && step('complete'),((active && !r.conflict_pending) || (reviewer && r.conflict_pending)) && step('challenge'),
+      !reviewer && r.round===1 && ['closed','decided'].includes(r.stage) && step('appeal'),
+      !reviewer && r.stage==='escalated' && step('retry'),r.role!=='review' && step('escalate')]);
+    return link('All private cases','cases')+heading(categories[r.category],(r.round===2?'Appeal · ':'Initial review · ')+stages[r.stage])+
+      `<div class="two-col"><div class="stack">${panel('Allegation shared with the parties',`<p class="post-text">${esc(r.allegation)}</p>${r.respondent_name?note('Respondent · '+r.respondent_name):''}`)}${r.role!=='respondent'?panel('Confidential submission',
+        Object.entries({filer_name:'Filed by',concern:'Private concern',requested:'Requested remedy',evidence:'Supporting evidence',link_id:'Linked '+r.link_kind+' reference'}).filter(([k])=>r[k]).map(([k,l])=>`<h3>${esc(l)}</h3><p class="post-text">${esc(r[k])}</p>`).join('')):''}
+      ${panel('Case timeline',r.timeline.map(e=>`<article class="case-event"><strong>${esc(e.event.replaceAll('_',' '))}</strong><small>${time(e.created_at)} · round ${e.round} · ${esc(e.author_role)} · ${e.audience==='shared'?'shared with parties':'confidential'}</small><p class="post-text">${esc(e.body)}</p></article>`).join(''))}</div><div class="stack">${panel('Review and response',`<p>${r.reviewer_name?'Assigned to '+esc(r.reviewer_name):'No assigned independent reviewer'}</p><p>${esc(r.urgency)} · target ${time(r.due_at)}${r.overdue?' · Overdue':''}</p>${note('Operational response target. Participants must check the app.')}${r.remedy?note('Remedy · '+remedies[r.remedy]):''}${controls}<a href="/api/cases/${esc(r.id)}?download=true" download>Download my case view</a>`)}${panel('Independent fallback',note(r.fallback)+(['filer','review'].includes(r.role)?link('Private escalation record','external/'+r.id):''))}</div></div>`;
+  }
+  async function view(hash,sequenceIsCurrent,shell) {
+    const [page,id,number] = hash.split('/');
+    let html, section=page;
+    if (page==='circle' && state.circle) html=circlePage(await api('/case-channels'));
+    else if (page==='profile') html=profilePage(await api('/profile'));
+    else if (page==='cases') html=caseList(...await Promise.all([api('/cases?page='+encodeURIComponent(id||1)),api('/case-channels')]));
+    else if (page==='case') {html=casePage(await api('/cases/'+encodeURIComponent(id))); section='cases';}
+    else if (page==='feed' && state.circle) html=feedPage(await api(cpath()+'/feed?page='+encodeURIComponent(id || 1)));
+    else if (page==='post' && state.circle) {html=postPage(await api(cpath()+'/posts/'+encodeURIComponent(id)+'?page='+encodeURIComponent(number||1)));section='feed';}
+    else return false;
+    if (sequenceIsCurrent()) shell(html,section);
+    return true;
+  }
+
+  async function fileModal(circle, kind, record) {
+    const c=state.circles.find(ch=>ch.id===circle);
+    const members=c?(c.id===state.circleId?state.circle:await api('/circles/'+encodeURIComponent(circle))).members:[];
+    const respondent=members.length?select('Respondent (optional)','respondent',[['','None specified'],...members.filter(m=>m.id!==state.user.id).map(m=>[m.id,m.name])]):
+       '<label class="field">Circle case contact reference (optional)<input name="contact_reference" maxlength="32"></label>'+note('Use a previously shared reference to address a person, or describe the role in the allegation.');
+    showModal('Open a private case',form('file',
+      select('Type of concern','category',Object.entries(categories))+respondent+
+      area('Allegation to share with the respondent','allegation','',10,1200)+note('Describe what the person needs to answer. Keep names of other parties and sensitive evidence in the confidential fields.')+
+      area('Confidential concern','concern','',0)+area('Requested remedy (confidential)','requested','',5,1000)+
+      area('Supporting statements or evidence (confidential)','evidence','',0)+select('Urgency','urgency',[['standard','Standard · 72 hours'],['urgent','Urgent · 24 hours']])+
+      select('Linked record type','link_kind',[['','None'],['request','Assistance request'],['transaction','Ledger transaction'],['post','Feed post'],['comment','Feed comment'],['discussion','Assistance discussion comment']])+
+      `<label class="field">Record reference<input name="link_id" maxlength="64" value="${esc(record||'')}"></label>`+
+      note('For a reported post or comment, its author is the responding party by default. Suspected financial misuse always receives urgent classification. No money moves when a case is filed.'),
+      'File private case',`data-circle="${esc(circle)}"`));
+    modal.querySelector('[name="link_kind"]').value=kind||'';
+    if(kind==='discussion') {
+      const who=modal.querySelector('[name="respondent"]');
+      if(who) who.disabled=true;
+    }
+    if(kind) modal.querySelector('[name="category"]').value=({request:'assistance',transaction:'transaction',post:'conduct',comment:'conduct',discussion:'conduct'})[kind];
+  }
+
+  async function click(action,b) {
+    if (!action.startsWith('v2-')) return false;
+    const {id,step,kind,record,circle,digest,version}=b.dataset;
+    switch(action) {
+      case 'v2-agreement': showModal('Circle agreement',agreement(await api('/circles/'+circle+'/agreements/'+version))); break;
+      case 'v2-member': {
+        const p=await api(cpath()+'/profiles/'+id);
+        showModal(p.name,note(p.role+' · joined '+date(p.joined_at))+Object.entries(profileFields).filter(([k])=>p[k]).map(([k,l])=>`<h3>${esc(l)}</h3><p class="post-text">${esc(p[k])}</p>`).join('')+(!p.shared?note('Minimal circle profile.'):'')+`<details><summary>Private case contact reference</summary><p class="post-text">${esc(p.case_contact)}</p>${note('For a private concern in this circle, including after departure.')}</details>`);
+        break;
+      }
+      case 'v2-endorse': confirmAction('Endorse this appointment?','This grants steward access to private assistance records and invalidates pending spending proposals.',async()=>{await api(cpath()+'/nominations/'+id+'/endorse',{});await refresh();},'Endorse appointment');break;
+      case 'v2-volunteer': await api(cpath()+'/reviewers/me',{enrolled:!state.circle.reviewer});await refresh();break;
+      case 'v2-post': showModal('Create a circle post',form('post',select('Post type','kind',Object.entries(types).filter(([k])=>k!=='comment'&&(k!=='announcement'||state.circle.role==='steward')))+area('Post text','body'),'Publish post'));break;
+      case 'v2-edit': showModal('Edit content',form('edit',area('Updated text','body',b.closest('article').querySelector('.post-text').textContent),'Save edit',idAttr(id)));break;
+      case 'v2-status':showModal('Help post status',form('status',select('Author-reported status','status',['open','fulfilled','closed'].map(k=>[k,k])),'Save status',idAttr(id)));break;
+      case 'v2-delete':confirmAction('Delete this content?','Circle access to the content and its discussion will end. The local audit retains the text.',async()=>{await api(cpath()+'/content/'+id+'/delete',{});if(location.hash==='#post/'+id)location.hash='feed';await refresh();},'Delete content',true);break;
+      case 'v2-thank':await api(cpath()+'/content/'+id+'/thank',{});await refresh();break;
+      case 'v2-sign':case 'v2-execute': {
+        const execute=action==='v2-execute';
+        confirmAction(execute?'Execute this simulated action?':'Approve this exact proposal?',execute?'The signed amount will be recorded in the simulated ledger.':'Your signature binds to the displayed amount, recipient, reference and reason.',async()=>{await api('/actions/'+id+'/'+(execute?'execute':'approve'),{digest});await refresh();},execute?'Execute action':'Sign proposal'); break;
+      }
+      case 'v2-file':await fileModal(circle,kind,record);break;
+      case 'v2-step': {
+        if(['acknowledge','retry'].includes(step)){await api('/cases/'+id+'/'+step,{});await refresh();break;}
+        let fields='';
+        if(step==='rule-conflict') fields=select('Conflict ruling','uphold',[['yes','Uphold and reassign'],['no','Dismiss and resume review']])+area('Ruling shared with parties','body','',10);
+        else if(step==='urgency') fields=select('Response target','urgency',[['standard','Standard'],['urgent','Urgent']]);
+        else if(step==='decide') fields=select('Remedy to track','remedy',Object.entries(remedies))+area('Reasoned outcome shared with parties','body','',10);
+        else {
+          const labels={appeal:'Confidential grounds for appeal',challenge:'Confidential conflict reason',escalate:'Confidential reason for escalation',complete:'Completion record shared with parties',statement:'Statement'};
+          fields=area(labels[step],'body');
+          if(step==='statement') fields+=check('Share this statement with both parties. Otherwise it stays with the author and reviewer.','shared');
+        }
+        showModal(stepNames[step],form('step',fields,stepNames[step],idAttr(id)+' data-step="'+esc(step)+'"'));break;
+      }
+    }
+    return true;
+  }
+  async function submit(kind,formEl,data) {
+    if (!kind.startsWith('v2-')) return false;
+    const {id,circle,step} = formEl.dataset;
+    switch(kind){
+      case 'v2-accept':await api(cpath()+'/accept',{version:state.circle.agreement.version,accept_rules:data.accept_rules==='on'});break;
+      case 'v2-profile':data.shared=data.shared==='on';await api('/profile',data);state.user.name=data.name;break;
+      case 'v2-post':await api(cpath()+'/feed',data);break;
+      case 'v2-comment':await api(cpath()+'/posts/'+id+'/comments',data);break;
+      case 'v2-edit':case 'v2-status':await api(cpath()+'/content/'+id+'/'+kind.slice(3),data);break;
+      case 'v2-file':{const r=await api('/circles/'+circle+'/cases',data);location.hash='case/'+r.id;break;}
+      case 'v2-step':if(step==='rule-conflict') data.uphold=data.uphold==='yes';if(step==='statement') data.shared=data.shared==='on';await api('/cases/'+id+'/'+step,data);break;
+    }
+    modal.close();await refresh();toast('Saved.');return true;
+  }
+  return {agreement,view,click,submit,proposals,reportButton};
+}

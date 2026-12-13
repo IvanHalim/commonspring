@@ -35,12 +35,14 @@ class Register(Model):
 
 
 class Login(Model):
+    code: str = Field(default="",max_length=64)
+    recovery: bool = False
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=128)
 
 
-class CircleCreate(Model):
+class CircleDraft(Model):
     name: str = Field(min_length=2, max_length=80)
     description: str = Field(min_length=10, max_length=1000)
     monthly_contribution: Money = 100_000
@@ -50,15 +52,37 @@ class CircleCreate(Model):
     approval_pct: int = Field(default=75, strict=True, ge=51, le=100)
     voting_hours: int = Field(default=48, strict=True, ge=1, le=168)
     member_cap: int = Field(default=50, strict=True, ge=3, le=50)
+
+
+class Acceptance(Model):
+    version: Literal[2,3]
     accept_rules: Literal[True]
+
+    @field_validator("accept_rules", mode="before")
+    @classmethod
+    def explicit_acceptance(cls, value):
+        if value is not True:
+            raise ValueError("Explicit acceptance is required.")
+        return value
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def exact_version(cls, value):
+        if type(value) is not int:
+            raise ValueError("Choose the displayed agreement version.")
+        return value
+
+
+class CircleCreate(CircleDraft, Acceptance):
+    pass
 
 
 class InvitePreview(Model):
     token: str = Field(min_length=20, max_length=100)
 
 
-class Join(InvitePreview):
-    accept_rules: Literal[True]
+class Join(InvitePreview, Acceptance):
+    pass
 
 
 class Contribution(Model):
@@ -100,3 +124,65 @@ class Simulation(Model):
     request_amount: Money = 1_000_000
     shock_month: int = Field(default=4, strict=True, ge=0, le=60)
     shock_requests: int = Field(default=3, strict=True, ge=0, le=100)
+
+
+class Profile(Model):
+    name: str = Field(min_length=2, max_length=60)
+    introduction: str = Field(default="", max_length=500)
+    interests: str = Field(default="", max_length=240)
+    skills: str = Field(default="", max_length=240)
+    offers: str = Field(default="", max_length=240)
+    shared: bool = Field(strict=True)
+
+
+class Body(Model):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class Post(Body):
+    kind: Literal["offer", "help", "event", "resource", "update", "announcement"]
+
+
+class PostStatus(Model):
+    status: Literal["open", "fulfilled", "closed"]
+
+
+class Signed(Model):
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class Volunteer(Model):
+    enrolled: bool = Field(strict=True)
+
+
+class CaseFile(Model):
+    category: Literal["assistance", "transaction", "steward", "conduct", "misuse"]
+    allegation: str = Field(min_length=10, max_length=1200)
+    concern: str = Field(default="", max_length=2000)
+    requested: str = Field(min_length=5, max_length=1000)
+    evidence: str = Field(default="", max_length=2000)
+    respondent: str = Field(default="", max_length=64)
+    contact_reference: str = Field(default="", max_length=32)
+    urgency: Literal["standard", "urgent"] = "standard"
+    link_kind: Literal["", "request", "transaction", "post", "comment", "discussion", "proposal"] = ""
+    link_id: str = Field(default="", max_length=64)
+
+
+class Statement(Body):
+    shared: bool = Field(strict=True)
+
+
+class Urgency(Model):
+    urgency: Literal["standard", "urgent"]
+
+
+class Decision(Body):
+    remedy: Literal["explanation", "correction", "reconsideration", "hide", "restore", "suspend", "reinstate"]
+
+
+class Empty(Model):
+    pass
+
+
+class ConflictRuling(Body):
+    uphold: bool = Field(strict=True)

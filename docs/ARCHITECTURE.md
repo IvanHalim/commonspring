@@ -1,58 +1,20 @@
 # Architecture
 
-## Components
+FastAPI serves same-origin JSON and bundled ES modules. SQLite WAL with foreign keys and `BEGIN IMMEDIATE` serializes each domain mutation. One optional local worker handles durable commands, independent comparison and notification housekeeping. There is no mandatory hosted service for the demo, simulator or cost model.
 
-Commonspring is one Python process serving a same-origin JSON API and static browser application. SQLite provides local persistence. There is no frontend compilation step, ORM, distributed queue, external API, or AI dependency.
+| Boundary | Implementation | Consistency and visibility |
+| --- | --- | --- |
+| Existing circle core | `services.py`, `authority.py`, `agreements.py`, `community.py` and `cases.py` | Frozen vote rosters, member-scoped views, immutable historical documents, linked cash corrections, private reports and reviewer recusal. |
+| Isolated money source | `db.py`, `migrations/003.sql` | Each database is permanently bound to mode and business. Old schemas migrate only to simulation. Namespace triggers reject cross-mode postings. |
+| Requests and settlement | `provider.py`, `payments.py` and `fixture_provider.py` | An intent records principal, IDR, requester, request, destination version, fee cap, policy and digest. Command claim commits before HTTPS. Acknowledgement loss leads to GET-only recovery. Confirmed principal and fees enter append-only movements once per provider transaction ID. |
+| Reconciliation and corrections | `reconciliation.py` and `billing.py` | Independent updated-time pages and cash snapshots, persistent checkpoints, severity and scoped holds. Case explanation, accounting correction and resumption have distinct authorization paths. |
+| Identity | `security.py` and `protection.py` | Opaque sessions, PBKDF2 and CSRF continue. TOTP seeds and destinations use Fernet. Session-step proof, rate counters, recovery digests and approval invalidation are transactional. |
+| Member decisions and participation | `governance.py` and migration triggers | Proposals, frozen voter snapshots, prospective policies, explicit acceptance and private hardship. Positive source balances drive one private credit per user and UTC month inside the bound environment. |
+| Interfaces | `app.py`, `routes.py`, `release_api.py` and `static/` | Shared accessible forms and circle navigation. Member pages omit unrelated payments, named ballots, other circles’ participation, case evidence and protected destination fields. |
+| Recovery and capacity | `worker.py`, `recovery.py` and `scripts/` | Restore in a fresh file, no automatic resend, bounded processing and repeatable local workload and cost measurement. |
 
-```mermaid
-flowchart TD
-  UI["Browser interface"] --> API["FastAPI routes"]
-  API --> S["Domain service"]
-  API --> SIM["Scenario calculator"]
-  S --> DB["SQLite transactions"]
-  DB --> L["Cash ledger and reservations"]
-  DB --> G["Membership and voting"]
-  DB --> A["Sessions, messages, audit"]
-```
+## Failure boundaries
 
-The frontend uses explicit hash routes and a small state object. Network responses are escaped before insertion into HTML. Sensitive-field filtering belongs to the server. A refresh control retrieves current circle data; it does not promise real-time synchronization.
+The database and provider never share a transaction. Dispatch persists the stable ID and sent marker under the authorization lock. A lost response, worker restart or restored queued payout can be recovered through the same reference. A result with an unknown state or inconsistent amounts is held for investigation. A verified product success and settled transaction record must agree before spendable principal is added. A subsequent independent account sweep checks for missing, extra, delayed or changed postings. Refunded principal and transaction fees stay distinct.
 
-## Transaction boundary
-
-`Database.transaction(write=True)` opens a separate SQLite connection, enables foreign keys and a busy timeout, then starts `BEGIN IMMEDIATE`. Membership, lifecycle state, balances, duplicate references, and inserts are checked under the same write lock. Exceptions roll back the transaction. Read views use a read transaction so the dashboard sees a consistent snapshot.
-
-SQLite WAL permits readers while the single writer is working. It is appropriate for this local, small-circle demonstration. A future move to PostgreSQL must preserve reservation correctness using explicit row locks or serializable transactions; translating SQL without the concurrency tests is insufficient.
-
-The schema has `PRAGMA user_version=1`. New databases are initialized transactionally, existing version 1 databases are preserved, and unknown newer versions are rejected. No version 0 application was released. Future changes need explicit numbered migrations and migration tests; never reset a user’s database to accommodate a schema change.
-
-## Persistence model
-
-- `users`, `sessions`, and `login_attempts` handle local authentication.
-- `circles` holds the fixed charter; `memberships` holds active role and acceptance timestamps.
-- `invites` stores token hashes, expiry, and single-use consumption.
-- `requests` stores the submission, snapshot of voting rules, deadline, and lifecycle state.
-- `eligible_voters` stores a fixed roster and departed members’ revoked voting rights.
-- `votes` has one row per request/member; existing ballots may be updated before closure.
-- `ledger` holds signed contributions, payouts, and linked reversals; `approved` requests are the reservations.
-- `comments`, `notifications`, and `audit_events` support coordination and history.
-
-Database triggers block ordinary UPDATE/DELETE operations against the ledger and audit log, and block charter changes. They are not cryptographic proof against a person who controls the database file and can remove triggers. A blockchain has not been simulated or claimed.
-
-## Authentication and browser boundary
-
-Passwords use salted PBKDF2-HMAC-SHA256 with 600,000 iterations. Sessions use random opaque tokens; only their SHA-256 hashes are stored. Session cookies are HttpOnly and SameSite=Strict, with a 12-hour expiry. Secure cookies are configurable for HTTPS.
-
-Authenticated mutations require a per-session CSRF token. Unsafe cross-origin requests are rejected, JSON is required, and accepted hosts are bounded. Authorization is repeated by the domain service. The current schema and source can be inspected at `/api/openapi.json`; interactive API documentation is intentionally omitted to avoid CDN dependencies.
-
-## Extension guidance
-
-Keep financial calculations in the domain service and test them without a browser. Keep HTTP handlers thin. Add no external payment rail until custody, reconciliation, failure recovery, and applicable legal classification have been designed. Payment success would need externally verified settlement and retry-safe webhook processing; a client-supplied “paid” flag is not enough.
-
-If a frontend framework becomes useful later, retain the API and domain tests while replacing views incrementally. The current lack of a framework is a setup and portability choice, not an architectural requirement.
-
-## References
-
-- [SQLite transactions](https://www.sqlite.org/lang_transaction.html)
-- [FastAPI testing](https://fastapi.tiangolo.com/tutorial/testing/)
-- [FastAPI static files](https://fastapi.tiangolo.com/tutorial/static-files/)
-- [Python SQLite backup API](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.backup)
+Read views use incremental per-circle totals, paginated ledger and scoped per-member/month indexes. Authorization and reservation checks calculate from authoritative postings within the write transaction. Historic ledger exports remain available to authorized circle members. Resource and integration limits, including the single-writer system and manual exceptions, are quantified separately. [Scaling](COST_AND_SCALING.md) · [Provider contracts](PROVIDER.md)

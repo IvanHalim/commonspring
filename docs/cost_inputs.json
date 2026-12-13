@@ -1,0 +1,84 @@
+{
+  "assumptions": {
+    "fx_idr_usd": 16000,
+    "assumed_fee_tax": 0.11,
+    "monthly_min_usd": 50,
+    "first_month": false,
+    "va_fee": 9000,
+    "processing_fee": 4000,
+    "payout_floor": 2500,
+    "payout_rate": 0.01,
+    "overlap": 1.2,
+    "circle_size": 25,
+    "contributions_per_member": 0.8,
+    "payouts_per_circle": 2,
+    "grant_idr": 500000,
+    "success_fraction": 0.92,
+    "refund_rate": 0.01,
+    "size_mix": [
+      [
+        10000,
+        0.3
+      ],
+      [
+        50000,
+        0.5
+      ],
+      [
+        200000,
+        0.2
+      ]
+    ],
+    "reads_per_member": 120,
+    "writes_per_seat": 8,
+    "notices_per_seat": 8,
+    "history_months": 24,
+    "peak_concurrency": 8,
+    "callback_retry_rate": 0.15,
+    "host_month_usd": 6,
+    "reads_per_unit": 600000,
+    "writes_per_unit": 60000,
+    "concurrency_per_unit": 24,
+    "bytes_per_record": 1400,
+    "backup_copies": 6,
+    "storage_gb_idr": 3000,
+    "log_bytes_per_read": 240,
+    "free_log_mb": 100,
+    "log_mb_idr": 60,
+    "monitor_idr": 80000,
+    "free_notices": 5000,
+    "notice_idr": 20,
+    "platform_fixed_hours": 3,
+    "exception_rate": 0.015,
+    "exception_minutes": 25,
+    "disputes_per_circle": 0.04,
+    "staff_dispute_minutes": 40,
+    "approval_minutes": 4,
+    "steward_minutes": 15,
+    "steward_dispute_minutes": 90,
+    "staff_hour_idr": 100000,
+    "steward_hour_idr": 50000,
+    "annual_review_idr": 24000000,
+    "incident_monthly_probability": 0.03,
+    "incident_idr": 5000000,
+    "external_fraction": 0.15,
+    "external_case_idr": 700000
+  },
+  "scenarios": {
+    "low": {
+      "active": 100,
+      "peak_concurrency": 3
+    },
+    "base": {
+      "active": 1000,
+      "peak_concurrency": 12
+    },
+    "high": {
+      "active": 10000,
+      "peak_concurrency": 60,
+      "exception_rate": 0.04,
+      "free_notices": 0,
+      "free_log_mb": 0
+    }
+  }
+}

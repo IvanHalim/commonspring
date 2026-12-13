@@ -14,3 +14,29 @@ label{display:block;font-size:12px;font-weight:600;margin-bottom:7px}input:not([
 .overview-grid>*,.two-col>*,.simulation-layout>*,.stat-strip>*,.ledger-summary>*{min-width:0}
 @media(max-width:600px){.topbar{padding:0 14px;gap:8px}.mobile-brand{font-size:21px;gap:6px}.mobile-brand img{width:27px;height:27px}.topbar>.flex{gap:6px}.topbar>.flex>.avatar,.topbar>.flex>div{display:none}.topbar .icon-btn{width:32px;height:32px}.topbar .btn.small-btn{padding:6px}.scenario-stats strong{overflow-wrap:anywhere}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Community and private review use the same local controls and reading width. */
+.tool-actions{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;margin:.8rem 0}
+#main>.panel+.panel,#main>.panel+.tool-actions,.channel+.channel{margin-top:1rem}
+.stack>.panel+.panel{margin-top:0}
+.agreement-summary,.agreement .small,.channel,.proposal p,.case-event p,.field-help{line-height:1.6}
+.agreement-file,.proposal,.case-event,.channel{padding:.8rem 0;border-bottom:1px solid var(--line)}
+.agreement-file .btn{margin:0 .35rem}
+details{margin:.8rem 0}summary{cursor:pointer;font-weight:650;padding:.3rem 0}
+.post-text,.agreement p,.case-event,.proposal,.channel{overflow-wrap:anywhere}
+.post-text{white-space:pre-wrap;margin:.8rem 0;line-height:1.6}
+.proposal pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem}
+.case-event small{display:block;color:var(--muted);margin:.35rem 0}
+.field select,.field textarea,.field input{display:block;width:100%;max-width:100%;margin-top:.35rem}
+.profile-link{text-decoration:none;flex-shrink:0}
+:focus-visible{outline:3px solid #9a581c;outline-offset:3px}
+@media(max-width:600px){.nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.nav a{min-width:0;padding:8px 1px;font-size:9px}.topbar>.flex>.profile-link{display:grid;width:28px;height:28px;font-size:10px}.topbar .mobile-brand{font-size:19px}.content .tool-actions .btn{white-space:normal}.member-row{gap:8px;overflow-wrap:anywhere}.field{min-width:0}.panel-pad{min-width:0}}
+@media(max-width:360px){.topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding-inline:8px}.topbar .mobile-brand{font-size:16px;gap:4px}.mobile-brand img{width:22px;height:22px}.topbar>.flex{gap:4px}.stat{padding-inline:7px}.stat strong{font-size:13px}.fund-bottom{flex-wrap:wrap}.ledger-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.v3-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1rem;align-items:start}
+.v3-form {margin:.9rem 0;display:grid;gap:.5rem}
+.v3-form .field {margin:0}
+.v3-record {border-top:1px solid #d5ded7;margin-top:1rem;padding-top:.75rem;overflow-wrap:anywhere}
+.v3-secret {overflow-wrap:anywhere;white-space:pre-wrap;display:block;padding:1rem}
+.sidebar {overflow-y:auto}
+@media(max-width:800px){.nav{overflow-x:auto}.v3-grid>*{min-width:0}}

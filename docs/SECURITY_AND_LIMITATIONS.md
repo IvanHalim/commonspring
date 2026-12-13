@@ -1,34 +1,19 @@
-# Security and limitations
+# Security, privacy and assessment scope
 
-This is a local simulated-money proof of concept. Its controls make the prototype meaningfully testable, but it has not undergone an independent security audit or been approved for holding or transferring real funds.
+This is a developer self-assessment of a local application using synthetic data. The ASVS matrix identifies exact requirements, local evidence, open obligations and residual risk. [ASVS 5.0.0 matrix](ASVS.md) · [Independent assessor brief](ASSESSOR_BRIEF.md)
 
-## Implemented controls
+| Threat actor or failure | Existing controls and exercised boundary | Remaining exposure |
+| --- | --- | --- |
+| External caller, forged webhook or misleading provider event | Same-origin JSON changes, CSRF token tied to an HttpOnly SameSite session, host allowlist, output escaping, CSP, parameterized SQL, strict money schemas, streamed body limit. Callback verification, pinned test business, read-back and independent statement matching precede settlement. | Callback authentication is a shared secret. Delayed and out-of-order provider records require investigation. A compromised provider can misreport both sources. |
+| Malicious member, ex-member or conflicted reviewer | Circle access checks on reads and writes, fixed voter rosters, private and shared case projections, separately assigned conflict checker and appeal reviewer, limited former-member channels. Personal consistency and hardship stay out of profiles and feeds. | Voluntary conflict disclosure, social inference in a small circle and copies already downloaded by an authorized person remain material. |
+| Steward, colluding accounts or compromised destination | Two distinct currently eligible signers, five-minute step-up, encrypted versioned destination, independent inspection, immutable intent payload and recheck at command claim. Member-voted appointments. | Two accounts may represent one person. Human destination verification quality and physical identity are unverified. App revocation ends before an accepted remote payment. |
+| Stolen password, OTP or recovery material | PBKDF2-SHA256 with per-password salt; TOTP from cryptography, encrypted seed, replay counter, bounded enrollment and challenge limits; high-entropy one-use recovery codes stored as SHA-256 digests. Recovery needs password and code, revokes sessions and expires pending authority. | TOTP is phishable. Login email is an identifier. Loss of both authenticator and recovery codes has no automatic administrative or email reset. A local OS compromise may capture active secrets. |
+| Provider key, dashboard owner or recovery administrator | Test-key prefix enforcement and fixed HTTPS endpoint. Local pause, accounting evidence and role changes are auditable. | Provider key permissions, dashboard controls and provider-assisted recovery require external assurance. An app pause cannot prevent an out-of-app transfer. |
+| Database/host administrator or stolen backup | Ledger and provider postings are append-only through normal SQL interfaces; signatures bind payload digests. Fernet-authenticated storage for TOTP/destinations/hardship and portable backups. Restore is exclusive, validates the snapshot and pauses outgoing. | A database/host administrator can alter code, triggers, audit records or clock. Private case text remains plaintext inside the local SQLite file. Require full-disk controls, protected key custody, external audit evidence and retention policy. |
+| Crash, overload, stale statement or missing founder | Serialized SQLite mutations, durable command and inbox state, stable external ID, bounded jobs, immutable source postings, conservative account/circle holds, restore drill and noticed governance replacement. | Single-host availability, single writer, application-level caps, staff coverage, incomplete recovery of private nonfinancial data and untested provider semantics limit readiness. |
 
-- Hashed passwords; opaque, expiring server-side sessions; HttpOnly/SameSite cookies; explicit logout revocation.
-- Login failure throttling by email address, strict host handling, CSRF tokens, and same-origin mutation checks.
-- Per-request active-membership and steward authorization, including export routes.
-- Sensitive-field filtering on the server, private clarification visibility, and pseudonymous applicant comments.
-- Strict integer money validation, caps, serialized fund mutations, unique contribution references and payout records.
-- Fixed voting rosters, applicant exclusion, exact integer threshold comparisons, and immutable charter rules.
-- Append-only ledger and audit triggers; exact linked reversals rather than editable balances.
-- Parameterized SQL, escaped client rendering, local static assets, restrictive content policy, no-store API responses.
-- CSV formula escaping, synthetic-only demo fixtures, and consistent backup tooling.
+## Configuration and dependency review
 
-## Known limitations and trade-offs
+Runtime dependencies are pinned in `requirements.txt`, including transitive packages. Browser automation stays separate. `pip check` validates dependency compatibility. Source review covered the provider host, Basic auth and redirect policy, session cookies, headers, SQL placeholders, CSRF checks, bounded JSON ingestion, redacted validation errors, escaping and formula-safe CSV fields. Each generated archive is compared byte-for-byte with an explicit source allowlist. Production CVE review against current advisories, package provenance/signatures, host hardening and independent assessment require assigned owners. No external attack or vulnerability reproduction was performed.
 
-1. **Local identity only.** Email is an identifier, not a verified identity. There is no password reset, MFA, KYC, or account deletion/retention workflow. Use distinct fictional identities for demonstrations.
-2. **Invitation possession grants an opportunity to join.** Tokens are single-use and expiring, but not bound to a recipient email. There is no invite-revocation screen. A final-member departure revokes unused invitations.
-3. **Steward power is real.** Any steward can appoint another steward, revealing private records to that person. Members are notified and an audit event is kept. Stewards can record corrections but cannot override the vote or spend beyond reservations. Appointment/removal by member vote and an independent grievance process are deferred.
-4. **No automatic expiration or real-time updates.** A member explicitly finalizes a completed vote. Members refresh to see other sessions’ work. There is no scheduler, email delivery, or push service.
-5. **First-finalized allocation.** When multiple votes pass, available funds go to requests that acquire reservations first. There is no needs-based prioritization, batch allocation, partial grant, or cross-circle support mechanism.
-6. **Individual votes are not cryptographically secret.** The API hides other members’ ballots, but aggregate tallies and small group interactions can reveal preferences. Database administrators can read all rows.
-7. **Local database privacy.** Private fields are plaintext in SQLite. Host security, disk encryption, and access to backups are outside the app. Triggers can be removed by a database owner; audit records are not tamper-proof against that owner.
-8. **Basic abuse controls.** Throttling is per email address; it is not a complete distributed anti-abuse system. Account creation and circle activity are not globally rate-limited. There is no external security monitoring. Full request bodies are read for the prototype’s size check; a reverse proxy would need hard upstream limits for internet exposure.
-9. **Session behavior.** Sessions expire after 12 hours and are shared by tabs in a browser profile. The app does not offer a list of active sessions or remote session revocation beyond logout.
-10. **Accounting scope.** The signed cash ledger is not a general-purpose accounting or custody system. Corrections require judgment; nobody verifies an actual bank settlement. No monetary yield or refund entitlement is implied.
-11. **Prototype-scale queries.** Circle views load request and ledger history without server pagination. SQLite serializes writes. The design is appropriate for small test circles; no load-test or high-availability claim is made.
-12. **No external financial rails.** Payment provider selection, custody, external reconciliation, disputes, failed settlements, regulatory classification, and operating governance must be resolved before any real-money pilot.
-
-## Testing boundary
-
-Automated tests verify important failure cases; they cannot establish that people will perceive decisions as fair, continue contributing, or experience better financial security. Pilot research should measure these outcomes separately from software correctness. See the verification report for the exact technical evidence and remaining platform/browser coverage.
+Set secure cookies behind authorized HTTPS and operate the development service on loopback. Browser storage retains a selected opaque circle ID. Authenticated API responses use `no-store`. The OTP setup key and recovery codes are disclosed only during their respective flows. The CLI disables access logging; application and host operators must set bounded retention for infrastructure logs, avoid tracing request bodies and protect the database and its journal files. Audit and financial history have no automatic deletion. Some private data is still accessible to OS administrators, participants can retain exports, and identifier-based rate limiting is local. Live suitability is unresolved. [Operational controls](OPERATIONS.md)

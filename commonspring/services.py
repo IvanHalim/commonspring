@@ -8,26 +8,28 @@ import json
 import math
 import sqlite3
 import time
-import uuid
 from datetime import datetime, timezone
 
 from .security import hash_password, hash_token, random_token, verify_password
 
 
-class DomainError(Exception):
-    def __init__(self, message, status=400):
-        super().__init__(message)
-        self.status = status
+from .domain import DomainError, uid
+from . import agreements
+from .authority import Authority
+from .community import Community
+from .cases import Cases
 
 
-def uid():
-    return uuid.uuid4().hex
+from .governance import Governance
+from .payments import provider_funds,totals
+from .protection import Protection
 
 
-class Service:
+class Service(Authority, Community, Cases, Governance):
     def __init__(self, db, clock=None):
         self.db = db
         self.clock = clock or time.time
+        self.protection = Protection(self)
         self.dummy_password = hash_password("unused-timing-equalizer")
 
     def now(self):
@@ -48,7 +50,7 @@ class Service:
             raise DomainError("That address is already registered.", 409) from exc
         return {"id": user_id, "name": data.name, "email": data.email.lower()}
 
-    def login(self, email, password):
+    def login(self, email, password, *, evidence=False):
         email = email.strip().lower()
         now = self.now()
         with self.db.transaction() as conn:
@@ -68,14 +70,19 @@ class Service:
                     (email, now, now - 900, now - 900))
         if not valid or not row:
             raise DomainError("The email or password is incorrect.", 401)
-        return self.public_user(row)
+        return (self.public_user(row),row["password_hash"]) if evidence else self.public_user(row)
 
-    def create_session(self, user_id):
+    def create_session(self, user_id, verified=False, check_factor=False, credential=None):
         token, csrf = random_token(), random_token()
         with self.db.transaction(write=True) as conn:
+            if credential and conn.execute("SELECT password_hash FROM users WHERE id=?",(user_id,)).fetchone()[0]!=credential:
+                raise DomainError("Credentials changed. Sign in again.",401)
+            if check_factor and bool(conn.execute("SELECT 1 FROM factors WHERE user_id=? AND active",(user_id,)).fetchone())!=verified:
+                raise DomainError("Account protection changed. Sign in again.",401)
             conn.execute("DELETE FROM sessions WHERE expires_at<=?", (self.now(),))
             conn.execute("INSERT INTO sessions VALUES (?,?,?,?)", (
                 hash_token(token), user_id, csrf, self.now() + 12 * 3600))
+            conn.execute("INSERT INTO session_proof VALUES(?,?,?,?)", (hash_token(token),uid(),self.now(),self.now() if verified else None))
         return token, csrf
 
     def session(self, token):
@@ -118,22 +125,32 @@ class Service:
         members = conn.execute("SELECT user_id FROM memberships WHERE circle_id=? AND active=1", (circle_id,))
         for member in members:
             if only is None or member["user_id"] in only:
-                conn.execute("INSERT INTO notifications VALUES (?,?,?,?,?,?,NULL)", (
+                conn.execute("INSERT INTO notifications(id,user_id,circle_id,request_id,message,created_at,read_at) VALUES (?,?,?,?,?,?,NULL)", (
                     uid(), member["user_id"], circle_id, request_id, message, self.now()))
 
     @staticmethod
-    def _funds(conn, circle):
-        balance = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE circle_id=?", (circle["id"],)).fetchone()[0]
+    def _funds(conn, circle, summary=False):
+        if conn.execute("SELECT mode FROM environment").fetchone()[0] != "simulation":
+            return provider_funds(conn,circle,summary)
+        if summary:
+            balance,inflow,payouts,fees,reversals=totals(conn,circle["id"])
+        else:
+            balance = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE circle_id=?", (circle["id"],)).fetchone()[0]
+            inflow = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE circle_id=? AND kind='contribution'", (circle["id"],)).fetchone()[0]
+            payouts = -conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE circle_id=? AND kind='payout'", (circle["id"],)).fetchone()[0]
+            reversals = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE circle_id=? AND kind='reversal'", (circle["id"],)).fetchone()[0]
         reserved = conn.execute("SELECT COALESCE(SUM(amount),0) FROM requests WHERE circle_id=? AND status='approved'", (circle["id"],)).fetchone()[0]
-        inflow = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE circle_id=? AND kind='contribution'", (circle["id"],)).fetchone()[0]
-        payouts = -conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE circle_id=? AND kind='payout'", (circle["id"],)).fetchone()[0]
-        reversals = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE circle_id=? AND kind='reversal'", (circle["id"],)).fetchone()[0]
         return {"balance": balance, "committed": reserved,
                 "reserve_target": circle["reserve_floor"],
                 "protected_reserve": min(circle["reserve_floor"], max(0, balance - reserved)),
                 "available": max(0, balance - reserved - circle["reserve_floor"]),
                 "contributions": inflow, "payouts": payouts, "corrections": reversals,
                 "reconciled": balance == inflow - payouts + reversals and balance >= reserved >= 0}
+
+    @staticmethod
+    def essential_backlog(c):
+        return c.execute("""SELECT (SELECT COUNT(*) FROM inbox WHERE state='queued')+
+            (SELECT COUNT(*) FROM intents WHERE state IN ('queued','uncertain','settling','return_pending'))""").fetchone()[0]
 
     def circles(self, user_id):
         with self.db.transaction() as conn:
@@ -151,6 +168,11 @@ class Service:
                 data.voting_hours, data.member_cap, self.now()))
             conn.execute("INSERT INTO memberships VALUES (?,?,'steward',1,?,?)", (
                 circle_id, user_id, self.now(), self.now()))
+            circle = self._access(conn, user_id, circle_id)
+            conn.execute("INSERT INTO case_contacts VALUES (?,?,?)", (circle_id,user_id,uid()))
+            agreements.snapshot(conn, circle, data.version,self.db.mode)
+            agreements.record(conn, circle_id, user_id, self.now())
+            conn.execute("INSERT INTO governance VALUES (?,0)", (circle_id,))
             self._audit(conn, circle_id, user_id, "circle.created", circle_id)
         return {"id": circle_id}
 
@@ -171,19 +193,23 @@ class Service:
                 (hash_token(token), self.now())).fetchone()
             if not row:
                 raise DomainError("This invitation is invalid, expired, or already used.", 404)
-            return dict(row)
+            return dict(row, agreement=self._agreement(conn, row["id"], agreements.current(conn,row["id"])))
 
-    def join(self, user_id, token):
+    def join(self, user_id, token, version):
         with self.db.transaction(write=True) as conn:
             invite = conn.execute("SELECT * FROM invites WHERE token_hash=? AND used_by IS NULL AND expires_at>?", (
                 hash_token(token), self.now())).fetchone()
             if not invite:
                 raise DomainError("This invitation is invalid, expired, or already used.", 404)
             circle = conn.execute("SELECT * FROM circles WHERE id=?", (invite["circle_id"],)).fetchone()
+            if version != agreements.current(conn,circle["id"]):
+                raise DomainError("Review the current agreement before joining.",409)
             current = conn.execute("SELECT active FROM memberships WHERE circle_id=? AND user_id=?", (circle["id"], user_id)).fetchone()
+            if conn.execute("SELECT 1 FROM restrictions WHERE circle_id=? AND user_id=?", (circle["id"], user_id)).fetchone():
+                raise DomainError("Use your private case to appeal the restriction.", 403)
             if current and current["active"]:
                 raise DomainError("You already belong to this circle.", 409)
-            count = conn.execute("SELECT COUNT(*) FROM memberships WHERE circle_id=? AND active=1", (circle["id"],)).fetchone()[0]
+            count = conn.execute("SELECT COUNT(*) FROM memberships m WHERE circle_id=? AND (active=1 OR EXISTS (SELECT 1 FROM restrictions r WHERE r.circle_id=m.circle_id AND r.user_id=m.user_id))", (circle["id"],)).fetchone()[0]
             if count >= circle["member_cap"]:
                 raise DomainError("This circle has reached its member limit.", 409)
             # Rejoining starts a new membership period and never restores stewardship.
@@ -191,21 +217,11 @@ class Service:
                 ON CONFLICT(circle_id,user_id) DO UPDATE SET active=1,role='member',
                 joined_at=excluded.joined_at,accepted_at=excluded.accepted_at""",
                 (circle["id"], user_id, self.now(), self.now()))
+            conn.execute("INSERT OR IGNORE INTO case_contacts VALUES (?,?,?)", (circle["id"],user_id,uid()))
+            agreements.record(conn, circle["id"], user_id, self.now())
             conn.execute("UPDATE invites SET used_by=? WHERE token_hash=?", (user_id, hash_token(token)))
             self._audit(conn, circle["id"], user_id, "member.joined")
             return {"id": circle["id"]}
-
-    def promote(self, user_id, circle_id, target_id):
-        with self.db.transaction(write=True) as conn:
-            self._access(conn, user_id, circle_id, True)
-            target = conn.execute("SELECT * FROM memberships WHERE circle_id=? AND user_id=? AND active=1", (circle_id, target_id)).fetchone()
-            if not target:
-                raise DomainError("Active member not found.", 404)
-            if target["role"] != "steward":
-                conn.execute("UPDATE memberships SET role='steward' WHERE circle_id=? AND user_id=?", (circle_id, target_id))
-                self._audit(conn, circle_id, user_id, "member.promoted", target_id)
-                self._notify(conn, circle_id, "A member was appointed as a steward.")
-        return {"ok": True}
 
     def leave(self, user_id, circle_id):
         with self.db.transaction(write=True) as conn:
@@ -215,11 +231,14 @@ class Service:
                 raise DomainError("Appoint another steward before leaving so the remaining members can manage the circle.", 409)
             reqs = conn.execute("SELECT id FROM requests WHERE circle_id=? AND applicant_id=? AND status IN ('voting','approved','unfunded')", (circle_id, user_id)).fetchall()
             for req in reqs:
+                if self.in_flight(conn,req["id"]):
+                    continue
                 conn.execute("UPDATE requests SET status='withdrawn',decision_reason='Applicant left the circle.',decided_at=? WHERE id=?", (self.now(), req["id"]))
                 self._audit(conn, circle_id, user_id, "request.withdrawn", req["id"])
             conn.execute("UPDATE memberships SET active=0 WHERE circle_id=? AND user_id=?", (circle_id, user_id))
             conn.execute("""UPDATE eligible_voters SET revoked=1 WHERE user_id=? AND request_id IN
                 (SELECT id FROM requests WHERE circle_id=? AND status='voting')""", (user_id, circle_id))
+            self._membership_changed(conn, circle_id, user_id, circle["role"] == "steward")
             # Revoke outstanding invitations if the circle has no remaining members.
             if len(members) == 1:
                 conn.execute("DELETE FROM invites WHERE circle_id=? AND used_by IS NULL", (circle_id,))
@@ -228,6 +247,8 @@ class Service:
         return {"ok": True}
 
     def contribute(self, user_id, circle_id, amount, reference):
+        if self.db.mode!="simulation":
+            raise DomainError("Manual contributions require a simulation database.",409)
         if type(amount) is not int or not 0 < amount <= 1_000_000_000_000:
             raise DomainError("Contribution must be a positive whole rupiah amount.")
         with self.db.transaction(write=True) as conn:
@@ -246,7 +267,10 @@ class Service:
     def create_request(self, user_id, circle_id, data):
         with self.db.transaction(write=True) as conn:
             circle = self._access(conn, user_id, circle_id)
-            if data.amount > circle["request_cap"]:
+            policy = self.policy(conn,circle_id)
+            if policy["version"] and not conn.execute("SELECT 1 FROM policy_consents WHERE circle_id=? AND member=? AND version=?", (circle_id,user_id,policy["version"])).fetchone():
+                raise DomainError("Review and accept the prospective rules before starting a new request.",409)
+            if data.amount > policy["request_cap"]:
                 raise DomainError("The requested amount exceeds the circle's assistance cap.")
             voters = conn.execute("SELECT user_id FROM memberships WHERE circle_id=? AND active=1 AND user_id!=?", (circle_id, user_id)).fetchall()
             if len(voters) < 2:
@@ -271,6 +295,9 @@ class Service:
                 data.private_details, int(data.share_name), data.amount, self.now(),
                 self.now() + circle["voting_hours"] * 3600, circle["quorum_pct"],
                 circle["approval_pct"], circle["reserve_floor"], data.reconsideration_of))
+            conn.execute("INSERT INTO request_policy VALUES(?,?)",(request_id,policy["version"]))
+            version = agreements.current(conn,circle_id) if agreements.accepted(conn, circle_id, user_id) else 1
+            conn.execute("INSERT INTO request_agreements VALUES (?,?,?)", (request_id, circle_id, version))
             conn.executemany("INSERT INTO eligible_voters (request_id,user_id) VALUES (?,?)", [(request_id, v["user_id"]) for v in voters])
             self._audit(conn, circle_id, user_id, "request.submitted", request_id, {"amount": data.amount})
             self._notify(conn, circle_id, "A new assistance request is ready for your review.", request_id)
@@ -339,62 +366,24 @@ class Service:
             self._notify(conn, circle["id"], "Funds were reserved for a previously unfunded request.", request_id)
             return {"status": "approved", "replayed": False}
 
-    def pay(self, user_id, request_id):
-        with self.db.transaction(write=True) as conn:
-            req, circle = self._request(conn, user_id, request_id, True)
-            if req["status"] == "paid":
-                return {"status": "paid", "replayed": True}
-            if req["status"] != "approved":
-                raise DomainError("Only an approved request with reserved funds can be paid.", 409)
-            if user_id == req["applicant_id"]:
-                raise DomainError("Another steward must record your payout.", 403)
-            funds = self._funds(conn, circle)
-            if funds["balance"] < funds["committed"] + circle["reserve_floor"]:
-                raise DomainError("The reserved funds no longer reconcile. Payout blocked.", 409)
-            entry_id = uid()
-            conn.execute("INSERT INTO ledger VALUES (?,?,?,?,?,'payout',?,?,NULL,'',?)", (
-                entry_id, circle["id"], user_id, req["applicant_id"], request_id,
-                -req["amount"], f"payout-{request_id}", self.now()))
-            conn.execute("UPDATE requests SET status='paid',decision_reason='Simulated payout recorded.' WHERE id=?", (request_id,))
-            self._audit(conn, circle["id"], user_id, "payout.recorded", request_id, {"amount": req["amount"]})
-            self._notify(conn, circle["id"], "A simulated assistance payout was recorded.", request_id)
-            return {"status": "paid", "id": entry_id, "replayed": False}
+    @staticmethod
+    def in_flight(conn,key):
+        return conn.execute("SELECT 1 FROM intents WHERE request_id=? AND sent IS NOT NULL AND state NOT IN ('failed','stale')",(key,)).fetchone()
 
     def withdraw(self, user_id, request_id):
         with self.db.transaction(write=True) as conn:
             req, circle = self._request(conn, user_id, request_id)
+            if self.in_flight(conn,request_id):
+                raise DomainError("A submitted payout is being verified. Its funds remain reserved.",409)
             if req["applicant_id"] != user_id:
                 raise DomainError("Only the applicant can withdraw this request.", 403)
             if req["status"] not in ("voting", "approved", "unfunded"):
                 raise DomainError("This request can no longer be withdrawn.", 409)
             conn.execute("UPDATE requests SET status='withdrawn',decision_reason='Withdrawn by the applicant.',decided_at=? WHERE id=?", (self.now(), request_id))
+            conn.execute("UPDATE actions SET state='stale' WHERE kind='payout' AND target=? AND state='pending'", (request_id,))
             self._audit(conn, circle["id"], user_id, "request.withdrawn", request_id)
             self._notify(conn, circle["id"], "An assistance request was withdrawn; any reservation was released.", request_id)
         return {"ok": True}
-
-    def reverse(self, user_id, circle_id, entry_id, reason):
-        with self.db.transaction(write=True) as conn:
-            circle = self._access(conn, user_id, circle_id, True)
-            entry = conn.execute("SELECT * FROM ledger WHERE id=? AND circle_id=?", (entry_id, circle_id)).fetchone()
-            if not entry or entry["kind"] == "reversal":
-                raise DomainError("Original ledger entry not found.", 404)
-            existing = conn.execute("SELECT id FROM ledger WHERE reversal_of=?", (entry_id,)).fetchone()
-            if existing:
-                return {"id": existing["id"], "replayed": True}
-            funds = self._funds(conn, circle)
-            new_balance = funds["balance"] - entry["amount"]
-            minimum = funds["committed"] + (circle["reserve_floor"] if funds["committed"] else 0)
-            if new_balance < minimum:
-                raise DomainError("This correction would consume reserved funds or make the balance negative.", 409)
-            reversal_id = uid()
-            conn.execute("INSERT INTO ledger VALUES (?,?,?,?,?,'reversal',?,?,?,?,?)", (
-                reversal_id, circle_id, user_id, entry["subject_id"], entry["request_id"],
-                -entry["amount"], f"reversal-{entry_id}", entry_id, reason, self.now()))
-            if entry["kind"] == "payout":
-                conn.execute("UPDATE requests SET status='reversed',decision_reason='The simulated payout was reversed. See the ledger correction.' WHERE id=?", (entry["request_id"],))
-            self._audit(conn, circle_id, user_id, "ledger.corrected", reversal_id, {"original_id": entry_id})
-            self._notify(conn, circle_id, "A ledger correction was recorded. The original entry is preserved.")
-        return {"id": reversal_id, "replayed": False}
 
     def comment(self, user_id, request_id, body, audience):
         with self.db.transaction(write=True) as conn:
@@ -402,6 +391,7 @@ class Service:
             is_private_viewer = circle["role"] == "steward" or req["applicant_id"] == user_id
             if audience == "private" and not is_private_viewer:
                 raise DomainError("Private clarification is limited to the applicant and stewards.", 403)
+            self._limit(conn, "comments", "author_id", user_id, self.now(), 30)
             comment_id = uid()
             conn.execute("INSERT INTO comments VALUES (?,?,?,?,?,?)", (comment_id, request_id, user_id, body, audience, self.now()))
             only = None
@@ -424,7 +414,16 @@ class Service:
     def notifications(self, user_id):
         with self.db.transaction() as conn:
             rows = conn.execute("""SELECT n.* FROM notifications n JOIN memberships m ON
-                m.circle_id=n.circle_id AND m.user_id=n.user_id WHERE n.user_id=? AND m.active=1
+                m.circle_id=n.circle_id AND m.user_id=n.user_id
+                LEFT JOIN cases c ON c.id=n.case_id LEFT JOIN requests r ON r.id=n.request_id
+                WHERE n.user_id=? AND (
+                (n.case_id IS NULL AND m.active=1 AND (n.message!='A private clarification was added.'
+                    OR m.role='steward' OR r.applicant_id=m.user_id)
+                    AND (n.operation IS NULL OR (n.operation='correction' AND m.role='steward')
+                         OR (n.operation='reconsideration' AND r.applicant_id=m.user_id)))
+                OR (n.case_id IS NOT NULL AND (n.user_id IN (c.filer,c.respondent) OR
+                    (m.active=1 AND m.role='member' AND (c.reviewer=n.user_id OR EXISTS
+                        (SELECT 1 FROM review_challenges x WHERE x.case_id=c.id AND x.checker=n.user_id AND x.state='pending'))))))
                 ORDER BY n.created_at DESC,n.rowid DESC LIMIT 100""", (user_id,))
             return [dict(r) for r in rows]
 
@@ -435,6 +434,7 @@ class Service:
 
     def _request_view(self, conn, user_id, req, circle):
         item = dict(req)
+        item["agreement_version"] = conn.execute("SELECT version FROM request_agreements WHERE request_id=?", (req["id"],)).fetchone()[0]
         private = circle["role"] == "steward" or req["applicant_id"] == user_id
         item["is_applicant"] = req["applicant_id"] == user_id
         item["can_see_private"] = private
@@ -448,6 +448,8 @@ class Service:
         item["can_vote"] = eligible and req["status"] == "voting" and self.now() < req["closes_at"]
         item["can_finalize"] = req["status"] == "voting" and (self.now() >= req["closes_at"] or item["tally"]["cast"] == item["tally"]["eligible"])
         ballot = conn.execute("SELECT choice FROM votes WHERE request_id=? AND user_id=?", (req["id"], user_id)).fetchone()
+        policy = conn.execute("SELECT version FROM request_policy WHERE request_id=?",(req["id"],)).fetchone()
+        item["policy_version"] = policy[0] if policy else 0
         item["my_vote"] = ballot[0] if ballot else None
         item["has_reconsideration"] = bool(conn.execute("SELECT 1 FROM requests WHERE reconsideration_of=?", (req["id"],)).fetchone())
         return item
@@ -457,7 +459,9 @@ class Service:
             req, circle = self._request(conn, user_id, request_id)
             item = self._request_view(conn, user_id, req, circle)
             comments = conn.execute("""SELECT c.*,u.name AS author_name FROM comments c
-                JOIN users u ON u.id=c.author_id WHERE request_id=? ORDER BY c.created_at,c.rowid""", (request_id,))
+                JOIN users u ON u.id=c.author_id WHERE request_id=? AND COALESCE(
+                    (SELECT event FROM discussion_moderation d WHERE d.comment_id=c.id ORDER BY d.id DESC LIMIT 1),'restore')!='hide'
+                    ORDER BY c.created_at,c.rowid""", (request_id,))
             item["comments"] = []
             for comment in comments:
                 if comment["audience"] == "private" and not item["can_see_private"]:
@@ -470,11 +474,18 @@ class Service:
                 item["comments"].append(c)
             return item
 
-    def _ledger_view(self, conn, user_id, circle):
+    def _ledger_view(self, conn, user_id, circle, limit=50, offset=0):
+        if conn.execute("SELECT mode FROM environment").fetchone()[0]!="simulation":
+            return [dict(r) for r in conn.execute("""SELECT m.id,m.occurred AS created_at,m.kind,m.gross-m.fee AS amount,
+                m.gross,m.fee,m.parent AS reversal_of,i.request_id,i.owner=? AS is_mine,'Member' AS subject_name,
+                '' AS reason FROM movements m JOIN intents i ON i.id=m.intent WHERE i.circle_id=?
+                ORDER BY m.occurred DESC,m.rowid DESC LIMIT ? OFFSET ?""",(user_id,circle["id"],limit,offset))]
+
         rows = conn.execute("""SELECT l.*,u.name AS subject_name,
+            CASE WHEN EXISTS(SELECT 1 FROM historical_ledger h WHERE h.id=l.id) THEN 'legacy simulation' ELSE 'simulation' END AS source,
             (SELECT id FROM ledger r WHERE r.reversal_of=l.id) AS reversed_by
             FROM ledger l JOIN users u ON u.id=l.subject_id
-            WHERE circle_id=? ORDER BY l.created_at DESC,l.rowid DESC""", (circle["id"],))
+            WHERE circle_id=? ORDER BY l.created_at DESC,l.rowid DESC LIMIT ? OFFSET ?""", (circle["id"],limit,offset))
         result = []
         for row in rows:
             item = dict(row)
@@ -489,20 +500,25 @@ class Service:
             result.append(item)
         return result
 
-    def ledger(self, user_id, circle_id):
+    def ledger(self, user_id, circle_id, limit=-1, offset=0):
         with self.db.transaction() as conn:
             circle = self._access(conn, user_id, circle_id)
-            return self._ledger_view(conn, user_id, circle)
+            return self._ledger_view(conn, user_id, circle,limit,offset)
 
     def circle_detail(self, user_id, circle_id):
         with self.db.transaction() as conn:
             circle = self._access(conn, user_id, circle_id)
             data = dict(circle)
-            data["funds"] = self._funds(conn, circle)
+            data["agreement"] = self._agreement(conn, circle_id, agreements.current(conn,circle_id))
+            data["accepted_current"] = agreements.accepted(conn, circle_id, user_id)
+            data["governance"] = self._governance_view(conn, circle_id, user_id)
+            data["reviewer"] = bool(conn.execute("SELECT 1 FROM reviewers WHERE circle_id=? AND user_id=?", (circle_id, user_id)).fetchone())
+            data["announcements"] = self._posts(conn, circle_id, user_id, 0, 3, "announcement")
+            data["funds"] = self._funds(conn, circle,True)
             data["members"] = [dict(row) for row in conn.execute("""SELECT u.id,u.name,m.role,m.joined_at
                 FROM memberships m JOIN users u ON u.id=m.user_id
                 WHERE m.circle_id=? AND m.active=1 ORDER BY m.joined_at,u.name""", (circle_id,))]
-            requests = conn.execute("SELECT * FROM requests WHERE circle_id=? ORDER BY created_at DESC,rowid DESC", (circle_id,)).fetchall()
+            requests = conn.execute("SELECT * FROM requests WHERE circle_id=? ORDER BY created_at DESC,rowid DESC LIMIT 30", (circle_id,)).fetchall()
             data["requests"] = [self._request_view(conn, user_id, req, circle) for req in requests]
             data["ledger"] = self._ledger_view(conn, user_id, circle)
             data["audit"] = []
@@ -512,12 +528,7 @@ class Service:
                 item["details"] = json.loads(item["details"])
                 data["audit"].append(item)
             month = datetime.fromtimestamp(self.now(), timezone.utc).strftime("%Y-%m")
-            month_start = int(datetime.strptime(month, "%Y-%m").replace(tzinfo=timezone.utc).timestamp())
-            data["my_monthly_contribution"] = conn.execute("""SELECT COALESCE(SUM(l.amount),0) FROM ledger l
-                LEFT JOIN ledger original ON original.id=l.reversal_of
-                WHERE l.circle_id=? AND l.subject_id=? AND
-                ((l.kind='contribution' AND l.created_at>=?) OR
-                (l.kind='reversal' AND original.kind='contribution' AND original.created_at>=?))""",
-                (circle_id, user_id, month_start, month_start)).fetchone()[0]
+            data["my_monthly_contribution"] = conn.execute("SELECT COALESCE(SUM(remaining),0) FROM source_contributions WHERE member=? AND circle_id=? AND period=?",(user_id,circle_id,month)).fetchone()[0]
+            data["mode"] = self.db.mode
             data["server_time"] = self.now()
             return data

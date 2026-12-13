@@ -1,3 +1,5 @@
+import {workspace} from './workspace.js';
+import {circleTools} from './circle-tools.js';
 const $ = (selector, root = document) => root.querySelector(selector);
 const state = {user: null, csrf: '', meta: {}, circles: [], circle: null, circleId: sessionStorage.getItem('commonspring-circle'), notifications: [], filter: 'all', authMode: 'login', scenario: null};
 const app = $('#app');
@@ -8,7 +10,7 @@ const compactMoney = value => value >= 1e6 ? `Rp${(value / 1e6).toFixed(1)}m` : 
 const date = value => new Date(value * 1000).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
 const time = value => new Date(value * 1000).toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
 const initials = name => String(name || '').split(' ').slice(0, 2).map(s => s[0] || '').join('').toUpperCase();
-const statuses = {voting: 'Open for voting', approved: 'Funds reserved', unfunded: 'Awaiting funds', paid: 'Paid · simulated', rejected: 'Not approved', expired: 'Quorum not reached', withdrawn: 'Withdrawn', reversed: 'Payout reversed'};
+const statuses = {voting: 'Open for voting', approved: 'Funds reserved', unfunded: 'Awaiting funds', paid: 'Paid', rejected: 'Not approved', expired: 'Quorum not reached', withdrawn: 'Withdrawn', reversed: 'Payout reversed'};
 const paths = {
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M9 21v-8h6v8"/>',
   heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
@@ -35,7 +37,7 @@ const paths = {
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.heart}</svg>`;
 const brand = extra => `<a class="brand ${extra || ''}" href="#overview"><img src="/static/favicon.svg" alt="">Commonspring</a>`;
-const pill = status => `<span class="pill ${esc(status)}">${esc(statuses[status] || status)}</span>`;
+const pill = status => `<span class="pill ${esc(status)}">${esc(status==='paid' ? (state.meta.money_mode==='simulation'?'Paid · simulated':'Paid · provider test') : statuses[status] || status)}</span>`;
 const categoryIcon = category => ({Health: 'health', Housing: 'home', Livelihood: 'work', Family: 'people'})[category] || 'heart';
 const isSteward = () => state.circle?.role === 'steward';
 
@@ -84,14 +86,20 @@ function field(label, name, value, options = {}) {
   return `<div class="field"><label for="${esc(name)}">${esc(label)}</label><input id="${esc(name)}" name="${esc(name)}" type="${options.type || 'number'}" value="${esc(value)}" ${options.type === 'text' ? 'maxlength="100"' : `min="${options.min ?? 0}" max="${options.max ?? 1000000000000}" step="1"`} required>${options.help ? `<p class="field-help">${esc(options.help)}</p>` : ''}</div>`;
 }
 
+const modeLabel = () => ({simulation:'Simulation',fixture:'Offline provider fixture','xendit-test':'Xendit test mode'}[state.meta.money_mode] || 'Simulation');
+const workspaceViews = workspace({state,api,esc,money,time,heading,showModal,modal,refresh,toast});
+const tools = circleTools({state, api, esc, time, date, money, initials, heading, showModal, modal,
+  actions:modalActions, errorSlot, refresh, toast, confirmAction});
+
 function renderAuth() {
   const register = state.authMode === 'register';
   app.innerHTML = `<main id="main" class="login-layout"><section class="login-story">${brand()}<h1>A small circle.<br>A shared<br>safety net.</h1><p class="intro">Build a little more breathing room with the people around you. Contribute together. Make decisions together. Be there for one another.</p>
   <svg class="growth-art" viewBox="0 0 280 190" aria-hidden="true"><circle cx="140" cy="101" r="78" fill="none" stroke="#779467" stroke-width="1"/><circle cx="140" cy="101" r="57" fill="none" stroke="#779467" stroke-width="1"/><path d="M140 179V93m0 37c-39 0-58-25-55-53 36 1 55 20 55 53Zm0-27c0-35 23-53 56-50 0 32-19 51-56 50Z" fill="#dce8ac"/><circle cx="63" cy="60" r="8" fill="#e5edb8"/><circle cx="213" cy="139" r="8" fill="#e5edb8"/><circle cx="187" cy="28" r="6" fill="#80985f"/></svg>
-  <p class="eyebrow">Community care, with clarity.</p></section><section class="login-form-wrap"><span class="sim-indicator">v0.1 · Simulated money only</span><h2 class="mt-24">${register ? 'Start with your people.' : 'Welcome to your circle.'}</h2><p class="intro">${register ? 'Create an account, then start a circle or accept an invitation.' : 'Sign in to see how your community is doing.'}</p><form data-form="${register ? 'register' : 'login'}">${errorSlot}
+  <p class="eyebrow">Community care, with clarity.</p></section><section class="login-form-wrap"><span class="sim-indicator">v0.3 · ${esc(modeLabel())}</span><h2 class="mt-24">${register ? 'Start with your people.' : 'Welcome to your circle.'}</h2><p class="intro">${register ? 'Create an account, then start a circle or accept an invitation.' : 'Sign in to see how your community is doing.'}</p><form data-form="${register ? 'register' : 'login'}">${errorSlot}
   ${register ? '<div class="field"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" minlength="2" maxlength="60" required></div>' : ''}
   <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></div>
   <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${register ? 'new-password' : 'current-password'}" minlength="${register ? 12 : 1}" maxlength="128" required>${register ? '<p class="field-help">Use at least 12 characters. Email verification and password recovery are not available in this prototype.</p>' : ''}</div>
+  ${register?'':'<details><summary>Authenticator or recovery code</summary><label class="field">Code<input name="code" autocomplete="one-time-code" maxlength="64"></label><label class="check-label"><input type="checkbox" name="recovery"> Use a one-use recovery code</label></details>'}
   <button class="btn primary full" type="submit">${register ? 'Create account' : 'Sign in'} ${icon('arrow')}</button></form>
   <p class="login-switch">${register ? 'Already have an account?' : 'New to Commonspring?'} <button data-action="auth-switch">${register ? 'Sign in' : 'Create an account'}</button></p>
   ${state.meta.demo ? `<div class="demo-accounts"><span class="eyebrow muted">Explore the demo</span><div class="demo-account-grid">${state.meta.demo_accounts.map(a => `<button class="demo-account" data-action="demo-login" data-email="${esc(a.email)}">${esc(a.name.split(' ')[0])} · ${esc(a.role)}</button>`).join('')}</div><p>Fictional members and balances. Demo password:<br><strong>CommonspringDemo1!</strong></p></div>` : ''}
@@ -99,13 +107,14 @@ function renderAuth() {
 }
 
 function shell(content, section = 'overview') {
-  const items = [['overview','home','Overview'],['requests','heart','Requests'],['ledger','ledger','Ledger'],['circle','people','Our circle'],['simulator','chart','Simulator']];
+  const items = [['overview','home','Overview'],['requests','heart','Requests'],['ledger','ledger','Ledger'],['circle','people','Our circle'],['feed','leaf','Feed'],['cases','shield','Cases'],['simulator','chart','Simulator'],['governance','people','Governance'],['payments','ledger','Test payments'],['security','shield','Account security']];
+  if (state.meta.money_mode==='simulation') items.splice(items.findIndex(x=>x[0]==='payments'),1);
   const count = state.circle?.requests.filter(r => r.status === 'voting').length || 0;
   const unread = state.notifications.some(n => !n.read_at);
   app.innerHTML = `<aside class="sidebar">${brand()}<div class="workspace-label eyebrow">Your community</div><label for="circle-select" class="sr-only">Select a circle</label><select class="circle-select" id="circle-select">${state.circles.length ? state.circles.map(c => `<option value="${esc(c.id)}" ${c.id === state.circleId ? 'selected' : ''}>${esc(c.name)}</option>`).join('') : '<option>No circle yet</option>'}</select><button class="btn ghost small-btn new-circle mt-16" data-action="new-circle">${icon('plus')} Create a circle</button>
-  <nav class="nav" aria-label="Main navigation">${items.map(([id, symbol, name]) => `<a href="#${id}" title="${name}" class="${section === id ? 'active' : ''}" ${section === id ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${name}</span>${id === 'requests' && count ? `<span class="nav-count">${count}</span>` : ''}</a>`).join('')}</nav><div class="side-bottom"><div class="side-note">${icon('leaf')}<p>Small contributions.<br>Shared possibilities.</p></div><div class="side-footer"><span>COMMONSPRING</span><span>v0.1</span></div></div></aside>
-  <div class="app-body"><header class="topbar">${brand('mobile-brand')}<div class="breadcrumb">Your circles <span>/</span> <strong>${esc(state.circle?.name || 'Welcome')}</strong></div><div class="flex"><span class="sim-indicator">Simulation</span><button class="icon-btn" data-action="refresh" aria-label="Refresh circle" title="Refresh circle">${icon('refresh')}</button><button class="icon-btn" data-action="notifications" aria-label="Notifications">${icon('bell')}${unread ? '<span class="badge-dot"></span>' : ''}</button><span class="avatar">${esc(initials(state.user.name))}</span><div><div class="account-name">${esc(state.user.name)}</div><div class="account-role">${isSteward() ? 'Circle steward' : 'Circle member'}</div></div><button class="btn ghost small-btn" data-action="logout" aria-label="Sign out">${icon('logout')}</button></div></header>
-  <main id="main" class="content">${state.circles.length ? `<div class="mobile-circle field"><label for="mobile-circle-select" class="sr-only">Select a circle</label><div class="flex"><select id="mobile-circle-select">${state.circles.map(c => `<option value="${esc(c.id)}" ${c.id === state.circleId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><button class="btn" data-action="new-circle" aria-label="Create circle">${icon('plus')}</button></div></div>` : ''}${content}<p class="footer-note">Commonspring v0.1 · All balances and payouts are simulated · Made for small circles.</p></main></div>`;
+  <nav class="nav" aria-label="Main navigation">${items.map(([id, symbol, name]) => `<a href="#${id}" title="${name}" class="${section === id ? 'active' : ''}" ${section === id ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${name}</span>${id === 'requests' && count ? `<span class="nav-count">${count}</span>` : ''}</a>`).join('')}</nav><div class="side-bottom"><div class="side-note">${icon('leaf')}<p>Small contributions.<br>Shared possibilities.</p></div><div class="side-footer"><span>COMMONSPRING</span><span>v0.3</span></div></div></aside>
+  <div class="app-body"><header class="topbar">${brand('mobile-brand')}<div class="breadcrumb">Your circles <span>/</span> <strong>${esc(state.circle?.name || 'Welcome')}</strong></div><div class="flex"><span class="sim-indicator">${esc(modeLabel())}</span><button class="icon-btn" data-action="refresh" aria-label="Refresh circle" title="Refresh circle">${icon('refresh')}</button><button class="icon-btn" data-action="notifications" aria-label="Notifications">${icon('bell')}${unread ? '<span class="badge-dot"></span>' : ''}</button><a class="avatar profile-link" href="#profile" aria-label="My profile">${esc(initials(state.user.name))}</a><div><div class="account-name">${esc(state.user.name)}</div><div class="account-role">${!state.circle ? 'Account' : isSteward() ? 'Circle steward' : 'Circle member'}</div></div><button class="btn ghost small-btn" data-action="logout" aria-label="Sign out">${icon('logout')}</button></div></header>
+  <main id="main" class="content">${state.circles.length ? `<div class="mobile-circle field"><label for="mobile-circle-select" class="sr-only">Select a circle</label><div class="flex"><select id="mobile-circle-select">${state.circles.map(c => `<option value="${esc(c.id)}" ${c.id === state.circleId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><button class="btn" data-action="new-circle" aria-label="Create circle">${icon('plus')}</button></div></div>` : ''}${state.circle && !state.circle.accepted_current ? '<div class="help-box">Your original agreement is preserved. Review and explicitly accept v2 to participate in new governance. <a href="#circle">Our circle and agreement</a></div>' : ''}${content}<p class="footer-note">Commonspring v0.3 · All balances and payouts are test funds · Made for small circles.</p></main></div>`;
 }
 
 function heading(title, subtitle, actions = '', eyebrow = '') {
@@ -146,25 +155,15 @@ function requestsPage() {
 function ledgerPage() {
   const c = state.circle, f = c.funds;
   return heading('A clear view of our fund.', 'An unbroken history of contributions, assistance, and corrections.', `<a class="btn" href="/api/circles/${c.id}/ledger.csv" download>${icon('download')} Export CSV</a>`) +
-  `<div class="ledger-summary">${[['Current balance',f.balance],['Contributions recorded',f.contributions],['Payouts recorded',f.payouts],['Net corrections',f.corrections]].map(([label,value]) => `<div class="panel"><p>${label}</p><strong>${money(value)}</strong></div>`).join('')}</div><div class="panel"><div class="panel-heading between"><h2>Fund ledger</h2><span class="pill">${f.reconciled ? 'Reconciled' : 'Needs review'}</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Entry</th><th>Member</th><th class="text-right">Amount</th>${isSteward() ? '<th>Correction</th>' : ''}</tr></thead><tbody>${c.ledger.map(row => `<tr><td class="nowrap">${date(row.created_at)}<small>${esc(row.id.slice(0,8))}</small></td><td><strong>${row.kind === 'contribution' ? 'Contribution' : row.kind === 'payout' ? 'Simulated payout' : 'Reversal'}</strong>${row.request_id ? `<small><a href="#request/${row.request_id}">Related request</a></small>` : ''}${row.reason ? `<small class="break-word">${esc(row.reason)}</small>` : ''}${row.reversal_of ? `<small>Reverses ${esc(row.reversal_of.slice(0,8))}</small>` : ''}</td><td>${esc(row.subject_name)}${row.is_mine ? '<small>You</small>' : ''}</td><td class="text-right nowrap ${row.amount > 0 ? 'positive' : ''}">${row.amount > 0 ? '+' : '−'}${money(Math.abs(row.amount))}</td>${isSteward() ? `<td>${row.reversed_by ? '<span class="muted small">Reversed</span>' : row.kind !== 'reversal' ? `<button class="inline-link" data-action="reverse" data-id="${row.id}">Reverse entry</button>` : '—'}</td>` : ''}</tr>`).join('') || '<tr><td colspan="5">No ledger entries yet.</td></tr>'}</tbody></table></div></div><p class="subnote mt-16">${icon('info')}Original entries are preserved. Corrections appear as new, linked reversals. CSV exports follow your access permissions.</p>`;
-}
-
-function charter(c) {
-  return `<div class="rule-grid"><div class="rule"><p>Monthly contribution guide</p><strong>${money(c.monthly_contribution)}</strong></div><div class="rule"><p>Maximum per request</p><strong>${money(c.request_cap)}</strong></div><div class="rule"><p>Protected reserve goal</p><strong>${money(c.reserve_floor)}</strong></div><div class="rule"><p>Decision window</p><strong>${c.voting_hours} hours</strong></div></div><ol class="charter-list"><li>Contributions become shared, non-refundable funds. Assistance is a non-repayable grant, subject to eligibility, voting, and available funds. There is no guaranteed payout.</li><li>Each active member may have one open request. At least three active members are required to submit a request. Late or missed contributions do not automatically remove eligibility.</li><li>The voting roster is fixed when a request is submitted. The applicant is excluded. Quorum requires ${c.quorum_pct}% of eligible members, rounded up. Abstentions count toward quorum; approval requires ${c.approval_pct}% of yes/no votes and at least one yes vote.</li><li>Votes can change until the deadline or finalization. A decision can be finalized early only when everyone on the roster has voted. The system never approves a request beyond available funds.</li><li>Stewards may invite members, appoint stewards, record approved simulated payouts, and record ledger corrections. They cannot override votes. Another steward must record a steward applicant’s payout.</li><li>Private details are visible to the applicant and current stewards. Group summaries, decision totals, and fund movements are visible to circle members.</li><li>Members may leave. Their open requests are withdrawn and reservations released. Existing ballots and historical records remain; departures do not change an existing voting denominator. A final steward must appoint a replacement if members remain.</li><li>A rejected or expired original request may be reconsidered once with a fresh vote. Charters are fixed in v0.1. A circle can have at most ${c.member_cap} active members.</li></ol>`;
-}
-
-function circlePage() {
-  const c = state.circle;
-  return heading('Our circle, our agreement.', c.description, isSteward() ? '<button class="btn primary" data-action="invite">' + icon('plus') + ' Invite a member</button>' : '') +
-  `<div class="two-col"><section class="panel panel-pad"><div class="between"><h2>What we agree to</h2><span class="pill">Fixed charter · v1</span></div><div class="mt-24">${charter(c)}</div></section><div class="stack"><section class="panel panel-pad"><div class="between"><h2>The people behind it</h2><span class="pill">${c.members.length} / ${c.member_cap}</span></div><div class="mt-16">${c.members.map(m => `<div class="member-row"><div class="flex"><span class="avatar">${esc(initials(m.name))}</span><div><strong>${esc(m.name)}${m.id === state.user.id ? ' (you)' : ''}</strong><p>${m.role === 'steward' ? 'Steward' : 'Member'} · Joined ${date(m.joined_at)}</p></div></div>${isSteward() && m.role !== 'steward' ? `<button class="inline-link" data-action="promote" data-id="${m.id}" data-name="${esc(m.name)}">Appoint</button>` : ''}</div>`).join('')}</div>${isSteward() ? '<button class="btn full mt-24" data-action="reminders">' + icon('bell') + ' Send contribution reminder</button><p class="field-help">An in-app reminder to everyone, at most once per day.</p>' : ''}</section><section class="panel panel-pad"><h2>Circle history</h2><div class="audit-list mt-16">${c.audit.map(a => `<div class="audit-line">${esc(a.event.replaceAll('.', ' ').replaceAll('_',' '))}<small>${time(a.created_at)}${a.target_id ? ' · ' + esc(a.target_id.slice(0,8)) : ''}</small></div>`).join('')}</div></section><section class="panel panel-pad"><h3>Leaving the circle</h3><p class="small muted mt-16">Your open requests will be withdrawn. Shared contributions remain in the fund, and historical records are retained.</p><button class="btn danger mt-16" data-action="leave">Leave this circle</button></section></div></div>`;
+  `<div class="ledger-summary">${[['Current balance',f.balance],['Contributions recorded',f.contributions],['Payouts recorded',f.payouts],['Net corrections',f.corrections]].map(([label,value]) => `<div class="panel"><p>${label}</p><strong>${money(value)}</strong></div>`).join('')}</div><div class="panel"><div class="panel-heading between"><h2>Fund ledger</h2><span class="pill">${state.meta.money_mode!=='simulation' ? 'Provider statement in Operations' : f.reconciled ? 'Reconciled' : 'Needs review'}</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Entry</th><th>Member</th><th class="text-right">Amount</th>${isSteward() && state.meta.money_mode==='simulation' ? '<th>Correction</th>' : ''}</tr></thead><tbody>${c.ledger.map(row => `<tr id="entry-${esc(row.id)}" tabindex="-1"><td class="nowrap">${date(row.created_at)}<small>${esc(row.id.slice(0,8))}</small>${tools.reportButton('transaction',row.id,'Raise concern')}</td><td><strong>${esc(({contribution:'Contribution',collection:'Test collection',payout:state.meta.money_mode==='simulation'?'Simulated payout':'Test payout',fee:'Provider fee',refund:'Settled refund',return:'Settled return',reversal:'Reversal'})[row.kind]||row.kind)}</strong>${row.request_id ? `<small><a href="#request/${row.request_id}">Related request</a></small>` : ''}${row.source ? `<small>${esc(row.source)}</small>` : ''}${row.fee!=null ? `<small>Gross ${money(row.gross)} · fee ${money(row.fee)}</small>` : ''}${row.reason ? `<small class="break-word">${esc(row.reason)}</small>` : ''}${row.reversal_of ? `<small>Linked to ${esc(row.reversal_of.slice(0,8))}</small>` : ''}</td><td>${esc(row.subject_name)}${row.is_mine ? '<small>You</small>' : ''}</td><td class="text-right nowrap ${row.amount > 0 ? 'positive' : ''}">${row.amount > 0 ? '+' : '−'}${money(Math.abs(row.amount))}</td>${isSteward() && state.meta.money_mode==='simulation' ? `<td>${row.reversed_by ? '<span class="muted small">Reversed</span>' : row.kind !== 'reversal' ? `<button class="inline-link" data-action="reverse" data-id="${row.id}">Propose reversal</button>` : '—'}</td>` : ''}</tr>`).join('') || '<tr><td colspan="5">No ledger entries yet.</td></tr>'}</tbody></table></div></div><p class="subnote mt-16">${icon('info')}Original entries are preserved. Corrections appear as new, linked reversals. CSV exports follow your access permissions.</p>`;
 }
 
 function detailPage(r) {
   const t = r.tally, steward = isSteward();
-  return `<a href="#requests" class="btn ghost small-btn">${icon('back')} Back to requests</a><div class="two-col mt-16"><div class="stack"><article class="panel"><div class="detail-header"><div class="between"><span class="category">${icon(categoryIcon(r.category))}${esc(r.category)}</span>${pill(r.status)}</div><h1>${esc(r.title)}</h1><p class="small muted mt-16">${esc(r.applicant_name)}${r.is_applicant ? ' · Your request' : ''} · Submitted ${date(r.created_at)}</p><div class="detail-money">${money(r.amount)}</div><p class="small muted">Requested assistance · non-repayable grant</p></div><div class="detail-body"><h3>What this support would mean</h3><p class="mt-16">${esc(r.summary)}</p>${r.can_see_private && r.private_details ? `<div class="private-box"><h3>${icon('lock')} Private clarification</h3><p>${esc(r.private_details)}</p><p class="field-help mt-16">Visible to the applicant and current stewards.</p></div>` : ''}${r.reconsideration_of ? `<p class="small mt-16">Reconsideration of <a href="#request/${r.reconsideration_of}">an earlier request</a>.</p>` : ''}${r.decision_reason ? `<div class="decision-note">${esc(r.decision_reason)}</div>` : ''}${r.is_applicant && ['voting','approved','unfunded'].includes(r.status) ? `<button class="btn danger small-btn mt-16" data-action="withdraw" data-id="${r.id}">Withdraw request</button>` : ''}${r.is_applicant && ['rejected','expired'].includes(r.status) && !r.reconsideration_of && !r.has_reconsideration ? `<button class="btn mt-16" data-action="reconsider" data-id="${r.id}">Request reconsideration</button>` : ''}</div></article>
-  <section class="panel panel-pad"><h2>Circle conversation</h2><p class="small muted mt-16">Keep questions relevant and respectful. Share sensitive details privately.</p>${r.comments.map(c => `<div class="comment"><div class="comment-header"><strong>${esc(c.author_name)}</strong><span class="muted">${time(c.created_at)}</span>${c.audience === 'private' ? '<span class="pill">Private</span>' : ''}</div><p>${esc(c.body)}</p></div>`).join('') || '<p class="small muted mt-24">No comments yet. A thoughtful question can help.</p>'}<form class="comment-form" data-form="comment" data-id="${r.id}">${errorSlot}<label for="comment-body">Your message</label><textarea id="comment-body" name="body" maxlength="2000" required placeholder="Add a question or clarification…"></textarea><div class="between mt-16">${r.can_see_private ? '<div><label for="comment-audience" class="sr-only">Message visibility</label><select id="comment-audience" name="audience"><option value="circle">Visible to circle</option><option value="private">Applicant & stewards only</option></select></div>' : '<span class="small muted">Visible to the circle</span>'}<button class="btn primary" type="submit">Post message</button></div></form></section></div>
+  return `<a href="#requests" class="btn ghost small-btn">${icon('back')} Back to requests</a><div class="two-col mt-16"><div class="stack"><article class="panel"><div class="detail-header"><div class="between"><span class="category">${icon(categoryIcon(r.category))}${esc(r.category)}</span>${pill(r.status)}</div><h1>${esc(r.title)}</h1><p class="small muted mt-16">${esc(r.applicant_name)}${r.is_applicant ? ' · Your request' : ''} · Submitted ${date(r.created_at)}</p><div class="detail-money">${money(r.amount)}</div><p class="small muted">Requested assistance · non-repayable grant</p><button class="inline-link" data-action="v2-agreement" data-circle="${esc(r.circle_id)}" data-version="${r.agreement_version}">View submission agreement v${r.agreement_version}</button></div><div class="detail-body"><h3>What this support would mean</h3><p class="mt-16">${esc(r.summary)}</p>${r.can_see_private && r.private_details ? `<div class="private-box"><h3>${icon('lock')} Private clarification</h3><p>${esc(r.private_details)}</p><p class="field-help mt-16">Visible to the applicant and current stewards.</p></div>` : ''}${r.reconsideration_of ? `<p class="small mt-16">Reconsideration of <a href="#request/${r.reconsideration_of}">an earlier request</a>.</p>` : ''}${r.decision_reason ? `<div class="decision-note">${esc(r.decision_reason)}</div>` : ''}${r.is_applicant && ['voting','approved','unfunded'].includes(r.status) ? `<button class="btn danger small-btn mt-16" data-action="withdraw" data-id="${r.id}">Withdraw request</button>` : ''}${r.is_applicant && ['rejected','expired'].includes(r.status) && !r.reconsideration_of && !r.has_reconsideration ? `<button class="btn mt-16" data-action="reconsider" data-id="${r.id}">Request reconsideration</button>` : ''}</div></article>
+  <section class="panel panel-pad"><h2>Circle conversation</h2><p class="small muted mt-16">Keep questions relevant and respectful. Share sensitive details privately.</p>${r.comments.map(c => `<div class="comment"><div class="comment-header"><strong>${esc(c.author_name)}</strong><span class="muted">${time(c.created_at)}</span>${c.audience === 'private' ? '<span class="pill">Private</span>' : ''}</div><p>${esc(c.body)}</p>${tools.reportButton('discussion',c.id,'Report comment privately')}</div>`).join('') || '<p class="small muted mt-24">No comments yet. A thoughtful question can help.</p>'}<form class="comment-form" data-form="comment" data-id="${r.id}">${errorSlot}<label for="comment-body">Your message</label><textarea id="comment-body" name="body" maxlength="2000" required placeholder="Add a question or clarification…"></textarea><div class="between mt-16">${r.can_see_private ? '<div><label for="comment-audience" class="sr-only">Message visibility</label><select id="comment-audience" name="audience"><option value="circle">Visible to circle</option><option value="private">Applicant & stewards only</option></select></div>' : '<span class="small muted">Visible to the circle</span>'}<button class="btn primary" type="submit">Post message</button></div></form></section></div>
   <aside><section class="panel voting-panel"><div class="between"><h2>The circle’s decision</h2>${icon('people')}</div><div class="vote-numbers"><div><strong>${t.yes}</strong><span>Support</span></div><div><strong>${t.no}</strong><span>Do not support</span></div><div><strong>${t.abstain}</strong><span>Abstain</span></div></div><div class="voting-rules"><p>${t.cast} of ${t.eligible} eligible ballots cast</p><p>Quorum: ${t.quorum_required} ballots · Approval: ${r.approval_pct}% of yes/no votes</p><p>Deadline: ${time(r.closes_at)}</p></div>${r.can_vote ? `<div class="vote-buttons">${[['yes','Support'],['no','Do not support'],['abstain','Abstain']].map(([choice,label]) => `<button class="btn ${r.my_vote === choice ? 'selected' : ''}" data-action="vote" data-id="${r.id}" data-choice="${choice}" aria-pressed="${r.my_vote === choice}">${label}</button>`).join('')}</div><p class="field-help mt-16">${r.my_vote ? `Your current ballot: ${esc(r.my_vote)}. You can change it until voting closes.` : 'Your individual ballot is not shown to other members.'}</p>` : r.status === 'voting' ? `<div class="decision-note">${r.is_applicant ? 'Applicants do not vote on their own requests.' : 'You are not eligible to cast or change a ballot on this request.'}</div>` : ''}${r.can_finalize ? `<button class="btn primary full mt-24" data-action="finalize" data-id="${r.id}">Finalize decision</button>` : r.status === 'voting' ? '<p class="field-help mt-16">Any active member can finalize after the deadline, or once every eligible member has voted.</p>' : ''}
-  ${steward && r.status === 'approved' && !r.is_applicant ? `<button class="btn primary full mt-24" data-action="pay" data-id="${r.id}">Record simulated payout</button>` : ''}${steward && r.status === 'approved' && r.is_applicant ? '<div class="decision-note">Another steward must record your payout.</div>' : ''}${steward && r.status === 'unfunded' ? `<button class="btn primary full mt-24" data-action="fund" data-id="${r.id}">Try reserving funds</button>` : ''}</section><div class="help-box mt-16">${icon('shield')} An approval reserves money. A payout records its departure. These are separate steps, and neither moves real funds in v0.1.</div></aside></div>`;
+  ${steward && r.status === 'approved' && !r.is_applicant ? `<button class="btn primary full mt-24" data-action="pay" data-id="${r.id}">${state.meta.money_mode==='simulation'?'Propose simulated payout':'Propose test payout'}</button>` : ''}${steward && r.status === 'approved' && r.is_applicant ? '<div class="decision-note">Your payout requires two other accepting stewards.</div>' : ''}${steward && r.status === 'unfunded' ? `<button class="btn primary full mt-24" data-action="fund" data-id="${r.id}">Try reserving funds</button>` : ''}</section><div class="help-box mt-16">${icon('shield')} A vote reserves money. Two distinct active stewards who accepted v2 must sign the exact payout. Either signer may then execute it. Applicants cannot sign their own payout.</div></aside></div>`;
 }
 
 function simulationPage() {
@@ -205,7 +204,24 @@ async function route() {
       const token = hash.slice(5);
       const circle = await api('/invites/preview', {token});
       if (sequence !== routeSequence) return;
-      shell(heading('You’re invited.', 'Read the agreement before joining this private circle.') + `<div class="panel panel-pad"><h2>${esc(circle.name)}</h2><p class="muted small mt-16">${esc(circle.description)}</p><div class="mt-24">${charter(circle)}</div><form data-form="join" data-token="${esc(token)}">${errorSlot}<label class="check-label"><input type="checkbox" name="accept_rules" required> I understand and accept this circle’s fixed rules.</label><button class="btn primary" type="submit">Join the circle</button></form></div>`, 'circle');
+      shell(heading('You’re invited.', 'Read the agreement before joining this private circle.') + `<div class="panel panel-pad"><h2>${esc(circle.name)}</h2><p class="muted small mt-16">${esc(circle.description)}</p><div class="mt-24">${tools.agreement(circle.agreement)}</div><form data-form="join" data-version="${circle.agreement.version}" data-token="${esc(token)}">${errorSlot}<label class="check-label"><input type="checkbox" name="accept_rules" required> I understand and accept this circle’s fixed rules.</label><button class="btn primary" type="submit">Join the circle</button></form></div>`, 'circle');
+      return;
+    }
+    const view=await workspaceViews.view(hash);
+    if (view!==null) { if (sequence===routeSequence) shell(view,hash.split('/')[0]); return; }
+    if (await tools.view(hash, () => sequence === routeSequence, shell)) return;
+    const historyRoute=hash.match(/^(requests|ledger)(?:-page\/(\d+))?$/);
+    if (state.circle && historyRoute) {
+      const kind=historyRoute[1], page=Math.min(100000,Math.max(1,Number(historyRoute[2])||1));
+      const rows=await api('/circles/'+state.circleId+'/'+kind+'-page?page='+page);
+      if (sequence!==routeSequence) return;
+      const navigation='<nav class="tool-actions" aria-label="History pages">'+(page>1?'<a class="btn" href="#'+kind+'-page/'+(page-1)+'">Previous page</a>':'')+
+        '<span>Page '+page+'</span>'+(rows.length===(kind==='ledger'?50:30)?'<a class="btn" href="#'+kind+'-page/'+(page+1)+'">Next page</a>':'')+'</nav>';
+      const saved=state.circle[kind]; state.circle[kind]=rows;
+      const body=kind==='ledger'?ledgerPage():requestsPage();
+      state.circle[kind]=saved;
+      const queue=kind==='ledger'&&isSteward()&&state.meta.money_mode==='simulation'?tools.proposals(await api('/circles/'+state.circleId+'/actions')):'';
+      if (sequence===routeSequence) shell(body+navigation+queue,kind);
       return;
     }
     if (!state.circle && hash !== 'simulator') {
@@ -221,10 +237,22 @@ async function route() {
         if (sequence !== routeSequence) return;
       }
       state.request = request;
-      shell(detailPage(request), 'requests');
+      const queue = isSteward() ? await api('/circles/'+state.circleId+'/actions') : [];
+      if (sequence !== routeSequence) return;
+      const pending = queue.filter(a => a.payload.kind === 'payout' && a.payload.target === request.id);
+      shell(detailPage(request) + tools.reportButton('request',request.id,'Raise a procedure concern') +
+        (pending.length ? tools.proposals(pending) : ''), 'requests');
       return;
     }
-    const pages = {overview, requests: requestsPage, ledger: ledgerPage, circle: circlePage, simulator: simulationPage};
+    if ((hash === 'ledger' || hash.startsWith('ledger/')) && isSteward()) {
+      const proposals = await api('/circles/'+state.circleId+'/actions');
+      if (sequence === routeSequence) {
+        shell(ledgerPage()+tools.proposals(proposals),'ledger');
+        if (hash.startsWith('ledger/')) document.getElementById('entry-'+hash.slice(7))?.focus();
+      }
+      return;
+    }
+    const pages = {overview, requests: requestsPage, ledger: ledgerPage, simulator: simulationPage};
     const section = pages[hash] ? hash : 'overview';
     shell(pages[section](), section);
   } catch (error) {
@@ -237,11 +265,11 @@ async function route() {
 async function refresh() { await refreshData(); await route(); }
 
 function newCircleModal() {
-  showModal('Start a circle', `<p class="modal-intro">A small group, a shared purpose, and rules everyone can understand. This charter stays fixed in v0.1.</p><form data-form="create-circle">${errorSlot}${field('Circle name','name','',{type:'text'})}<div class="field"><label for="description">What brings you together?</label><textarea id="description" name="description" minlength="10" maxlength="1000" required placeholder="Who is this circle for, and what kinds of help will you offer?"></textarea></div><div class="form-grid">${field('Monthly guide (Rp)','monthly_contribution',100000,{min:1})}${field('Request cap (Rp)','request_cap',2000000,{min:1})}${field('Reserve goal (Rp)','reserve_floor',1000000)}${field('Member cap','member_cap',50,{min:3,max:50})}${field('Quorum (%)','quorum_pct',50,{min:1,max:100})}${field('Approval (%)','approval_pct',75,{min:51,max:100})}${field('Voting window (hours)','voting_hours',48,{min:1,max:168})}</div><div class="help-box">Contributions become non-refundable shared funds. Grants depend on the vote and available money. One person, one vote; applicants do not vote on their own requests. Private details are visible to stewards. Departures retain history and withdraw open requests.</div><label class="check-label"><input type="checkbox" name="accept_rules" required>I accept the fixed rules, including no guaranteed assistance. All money in v0.1 is simulated.</label>${modalActions('Create circle')}</form>`);
+  showModal('Start a circle', `<p class="modal-intro">A small group, a shared purpose, and rules everyone can understand. The founding charter is retained. Members can vote on prospective rule changes.</p><form data-form="preview-circle">${errorSlot}${field('Circle name','name','',{type:'text'})}<div class="field"><label for="description">What brings you together?</label><textarea id="description" name="description" minlength="10" maxlength="1000" required placeholder="Who is this circle for, and what kinds of help will you offer?"></textarea></div><div class="form-grid">${field('Monthly guide (Rp)','monthly_contribution',100000,{min:1})}${field('Request cap (Rp)','request_cap',2000000,{min:1})}${field('Reserve goal (Rp)','reserve_floor',1000000)}${field('Member cap','member_cap',50,{min:3,max:50})}${field('Quorum (%)','quorum_pct',50,{min:1,max:100})}${field('Approval (%)','approval_pct',75,{min:51,max:100})}${field('Voting window (hours)','voting_hours',48,{min:1,max:168})}</div>${modalActions('Review agreement')}</form>`);
 }
 
 function contributeModal() {
-  showModal('A little, together.', `<p class="modal-intro">Record a simulated contribution to ${esc(state.circle.name)}. It becomes part of the shared fund.</p><form data-form="contribution" data-reference="${crypto.randomUUID()}">${errorSlot}${field('Contribution amount (Rp)','amount',state.circle.monthly_contribution,{min:1})}<div class="help-box">No money is transferred. Contributions are shared and non-refundable; they do not create a personal savings balance or guarantee assistance.</div>${modalActions('Record contribution')}</form>`);
+  showModal('A little, together.', `<p class="modal-intro">${state.meta.money_mode==='simulation'?'Record a simulated contribution to':'Request a test payment for'} ${esc(state.circle.name)}. It becomes part of the shared fund.</p><form data-form="contribution" data-reference="${crypto.randomUUID()}">${errorSlot}${field('Contribution amount (Rp)','amount',state.circle.monthly_contribution,{min:1})}<div class="help-box">No money is transferred. Contributions are shared and non-refundable; they do not create a personal savings balance or guarantee assistance.</div>${modalActions('Record contribution')}</form>`);
 }
 
 function requestModal(original = null) {
@@ -254,6 +282,7 @@ document.addEventListener('click', async event => {
   const action = button.dataset.action;
   if (button.disabled) return;
   try {
+    if (await tools.click(action,button)) return;
     if (action === 'close-modal') { modal.close(); return; }
     if (action === 'auth-switch') { state.authMode = state.authMode === 'login' ? 'register' : 'login'; renderAuth(); return; }
     if (action === 'new-circle') { newCircleModal(); return; }
@@ -268,7 +297,7 @@ document.addEventListener('click', async event => {
       await refresh(); return;
     }
     if (action === 'logout') {
-      await api('/logout', {}); modal.close(); state.user = null; state.csrf = ''; state.circle = null; state.request = null; state.authMode = 'login';
+      await api('/logout', {}); modal.close(); state.user = null; state.csrf = ''; state.circle = null; state.request = null; state.notifications=[]; state.confirmAction=null; state.draftCircle=null; state.authMode = 'login';
       location.hash = 'overview'; renderAuth(); return;
     }
     if (action === 'vote') {
@@ -280,7 +309,7 @@ document.addEventListener('click', async event => {
       confirmAction('Finalize this decision?', 'The vote will close, and the result will be recorded using the fixed rules and current available funds.', async () => {await api(`/requests/${button.dataset.id}/finalize`, {}); await refresh();}, 'Finalize decision'); return;
     }
     if (action === 'pay') {
-      confirmAction('Record the simulated payout?', 'The reserved amount will leave the simulated fund and appear in its ledger. This does not transfer real money.', async () => {await api(`/requests/${button.dataset.id}/pay`, {}); await refresh();}, 'Record payout'); return;
+      confirmAction(state.meta.money_mode==='simulation'?'Propose the simulated payout?':'Propose the test payout?', 'Your signature is the first approval. A different eligible steward must sign the exact amount and recipient before execution.', async () => {await api(`/requests/${button.dataset.id}/pay`, {}); await refresh();}, 'Propose payout'); return;
     }
     if (action === 'fund') {
       button.disabled = true;
@@ -291,7 +320,7 @@ document.addEventListener('click', async event => {
     }
     if (action === 'reconsider') { requestModal(await api('/requests/' + button.dataset.id)); return; }
     if (action === 'reverse') {
-      showModal('Record a correction', `<p class="modal-intro">The original entry stays in the ledger. A new entry will reverse its amount. Reversing a payout closes that request; it cannot be paid again.</p><form data-form="reverse" data-id="${button.dataset.id}">${errorSlot}<div class="field"><label for="reason">Reason for this correction</label><textarea name="reason" id="reason" minlength="10" maxlength="500" required></textarea><p class="field-help">Explain the accounting correction without including sensitive personal details.</p></div>${modalActions('Record reversal')}</form>`); return;
+      showModal('Propose a correction', `<p class="modal-intro">Two stewards must sign the exact reversal. Changing a pending reason starts a new proposal. Execution adds a linked entry. Reversing a payout closes that request; it cannot be paid again.</p><form data-form="reverse" data-id="${button.dataset.id}">${errorSlot}<div class="field"><label for="reason">Reason for this correction</label><textarea name="reason" id="reason" minlength="10" maxlength="500" required></textarea><p class="field-help">Explain the accounting correction without including sensitive personal details.</p></div>${modalActions('Propose reversal')}</form>`); return;
     }
     if (action === 'invite') {
       button.disabled = true;
@@ -301,7 +330,7 @@ document.addEventListener('click', async event => {
     }
     if (action === 'copy-invite') { await navigator.clipboard.writeText(button.dataset.url); toast('Invitation copied.'); return; }
     if (action === 'promote') {
-      confirmAction('Appoint a steward?', `${button.dataset.name} will be able to see private request details, invite members, appoint stewards, record approved payouts, and record corrections. Their vote still counts only once.`, async () => {await api(`/circles/${state.circleId}/members/${button.dataset.id}/promote`, {}); await refresh();}, 'Appoint steward'); return;
+      location.hash='governance'; return;
     }
     if (action === 'leave') {
       confirmAction('Leave this circle?', 'Your open requests will be withdrawn, reservations released, and access removed. Contributions, existing ballots, and historical records remain. If you are the last steward with other members remaining, appoint a replacement first.', async () => {await api(`/circles/${state.circleId}/leave`, {}); await refreshData(); location.hash = 'overview'; await route();}, 'Leave circle', true); return;
@@ -311,14 +340,14 @@ document.addEventListener('click', async event => {
     }
     if (action === 'notifications') {
       state.notifications = await api('/notifications');
-      showModal('Updates from your circles', `<div class="notifications-list">${state.notifications.map(n => `<button class="notification" data-action="open-notification" data-circle="${n.circle_id}" data-request="${n.request_id || ''}">${!n.read_at ? '• ' : ''}${esc(n.message)}<small>${time(n.created_at)}</small></button>`).join('') || '<p class="small muted">You’re all caught up.</p>'}</div>`);
+      showModal('Updates from your circles', `<div class="notifications-list">${state.notifications.map(n => `<button class="notification" data-action="open-notification" data-circle="${n.circle_id}" data-case="${esc(n.case_id || '')}" data-ledger="${esc(n.operation === 'correction' ? n.record_id : '')}" data-request="${n.request_id || ''}">${!n.read_at ? '• ' : ''}${esc(n.message)}<small>${time(n.created_at)}</small></button>`).join('') || '<p class="small muted">You’re all caught up.</p>'}</div>`);
       await api('/notifications/read', {});
       state.notifications.forEach(n => n.read_at ||= Date.now()/1000);
       $('.badge-dot')?.remove(); return;
     }
     if (action === 'open-notification') {
-      modal.close(); state.circleId = button.dataset.circle; await refreshData();
-      location.hash = button.dataset.request ? 'request/' + button.dataset.request : 'overview'; await route(); return;
+      modal.close(); if (button.dataset.case) {location.hash='case/'+button.dataset.case; await route(); return;} state.circleId = button.dataset.circle; await refreshData();
+      location.hash = button.dataset.ledger ? 'ledger/'+button.dataset.ledger : button.dataset.request ? 'request/' + button.dataset.request : 'overview'; await route(); return;
     }
   } catch (error) { toast(error.message, true); }
   finally { button.disabled = false; }
@@ -337,18 +366,25 @@ document.addEventListener('submit', async event => {
   const data = Object.fromEntries(new FormData(form).entries());
   try {
     const type = form.dataset.form;
+    if (type==='workspace') { await workspaceViews.submit(form,data); return; }
+    if (type==='login') data.recovery=data.recovery==='on';
+    if (await tools.submit(type,form,data)) return;
     if (type === 'login' || type === 'register') {
       const response = await api('/' + type, data);
       state.user = response.user; state.csrf = response.csrf_token;
       await refresh();
-    } else if (type === 'create-circle') {
+    } else if (type === 'preview-circle') {
       for (const key of ['monthly_contribution','reserve_floor','request_cap','quorum_pct','approval_pct','voting_hours','member_cap']) data[key] = Number(data[key]);
-      data.accept_rules = data.accept_rules === 'on';
-      const result = await api('/circles', data);
+      const agreement = await api('/agreement-preview?version=3',data);
+      state.draftCircle = data;
+      showModal('Review the fixed agreement',tools.agreement(agreement)+`<form data-form="create-circle">${errorSlot}<label class="check-label"><input type="checkbox" name="accept_rules" required>I accept agreement version ${agreement.version} for this circle.</label>${modalActions('Create circle')}</form>`);
+    } else if (type === 'create-circle') {
+      const result = await api('/circles', {...state.draftCircle,version:3,accept_rules:data.accept_rules==='on'});
+      state.draftCircle = null;
       state.circleId = result.id; modal.close(); await refreshData(); location.hash = 'circle'; await route(); toast('Your circle is ready. Invite the people you want to support.');
     } else if (type === 'contribution') {
       await api(`/circles/${state.circleId}/contributions`, {amount: Number(data.amount), reference: form.dataset.reference});
-      modal.close(); await refresh(); toast('Simulated contribution recorded. Thank you.');
+      modal.close(); await refresh(); toast(state.meta.money_mode==='simulation'?'Simulated contribution recorded. Thank you.':'Test contribution requested. Open Test payments for checkout and settlement.');
     } else if (type === 'aid-request') {
       data.amount = Number(data.amount); data.share_name = data.share_name === 'on';
       if (form.dataset.original) data.reconsideration_of = form.dataset.original;
@@ -360,9 +396,9 @@ document.addEventListener('submit', async event => {
       await state.confirmAction(); modal.close(); toast('The change was recorded.');
     } else if (type === 'reverse') {
       await api(`/circles/${state.circleId}/ledger/${form.dataset.id}/reverse`, data);
-      modal.close(); await refresh(); toast('Correction recorded; the original entry remains.');
+      modal.close(); await refresh(); toast('Reversal proposed. Review pending authorizations below the ledger.');
     } else if (type === 'join') {
-      const result = await api('/join', {token: form.dataset.token, accept_rules: data.accept_rules === 'on'});
+      const result = await api('/join', {token: form.dataset.token, version:Number(form.dataset.version), accept_rules: data.accept_rules === 'on'});
       state.circleId = result.id; await refreshData(); location.hash = 'overview'; await route(); toast('Welcome to the circle.');
     } else if (type === 'simulation') {
       for (const key of Object.keys(data)) data[key] = Number(data[key]);
@@ -380,6 +416,12 @@ document.addEventListener('change', async event => {
   }
 });
 window.addEventListener('hashchange', route);
+document.querySelector('.skip-link').addEventListener('click', event => {
+  event.preventDefault();
+  const main = document.getElementById('main');
+  if (main) {main.tabIndex = -1; main.focus();}
+});
+modal.addEventListener('close', () => { if (!modal.open) $('#modal-content').replaceChildren(); });
 // Clicking the backdrop closes a dialog while preserving ordinary dialog clicks.
 modal.addEventListener('click', event => {if (event.target === modal) {const r = modal.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) modal.close();}});
 
