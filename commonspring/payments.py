@@ -5,6 +5,8 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
+from . import money
+from .db import require_current
 from .domain import DomainError, uid
 from .provider import ID, Uncertain, canonical, digest, instant, reference, whole
 
@@ -19,15 +21,19 @@ def provider_funds(c,circle,summary=False):
     row=totals(c,cid) if summary else c.execute("""SELECT COALESCE(SUM(m.gross-m.fee),0),COALESCE(SUM(CASE WHEN m.kind='collection' THEN gross END),0),
         COALESCE(SUM(CASE WHEN m.kind='payout' THEN -gross END),0),COALESCE(SUM(fee),0),
         COALESCE(SUM(CASE WHEN m.kind IN ('return','refund') THEN gross END),0)
-        FROM intents i JOIN movements m ON m.intent=i.id WHERE i.circle_id=?""",(cid,)).fetchone()
+        FROM intents i JOIN movements m ON m.intent=i.id WHERE i.circle_id=?
+        AND NOT EXISTS (SELECT 1 FROM term_intents x WHERE x.intent=i.id)""",(cid,)).fetchone()
     balance,inflow,payouts,fees,corrections=row
     reserved=c.execute("SELECT COALESCE(SUM(amount),0) FROM requests WHERE circle_id=? AND status='approved'",(cid,)).fetchone()[0]
     fee_hold=c.execute("""SELECT COALESCE(SUM(fee_cap),0) FROM intents WHERE circle_id=? AND kind='payout'
-        AND state IN ('draft','queued','uncertain','pending','settling','return_pending')""",(cid,)).fetchone()[0]
-    unbilled=c.execute("""SELECT COALESCE(SUM(u.remaining),0) FROM intents i JOIN unbilled_fees u ON u.intent=i.id WHERE i.circle_id=?""",(cid,)).fetchone()[0]
+        AND state IN ('draft','queued','uncertain','pending','settling','return_pending')
+        AND NOT EXISTS (SELECT 1 FROM term_intents x WHERE x.intent=intents.id)""",(cid,)).fetchone()[0]
+    unbilled=c.execute("""SELECT COALESCE(SUM(u.remaining),0) FROM intents i JOIN unbilled_fees u ON u.intent=i.id WHERE i.circle_id=?
+        AND NOT EXISTS (SELECT 1 FROM term_intents x WHERE x.intent=i.id)""",(cid,)).fetchone()[0]
     fee_hold+=unbilled
     pending=c.execute("""SELECT COALESCE(SUM(amount),0) FROM intents WHERE circle_id=? AND kind='collection'
-        AND state IN ('pending','uncertain','settling')""",(cid,)).fetchone()[0]
+        AND state IN ('pending','uncertain','settling')
+        AND NOT EXISTS (SELECT 1 FROM term_intents x WHERE x.intent=intents.id)""",(cid,)).fetchone()[0]
     floor=circle["reserve_floor"]
     return dict(balance=balance,committed=reserved,fee_hold=fee_hold,unbilled_fee_hold=unbilled,fees=fees,pending=pending,reserve_target=floor,
         protected_reserve=min(floor,max(0,balance-reserved-fee_hold)),available=max(0,balance-reserved-fee_hold-floor),
@@ -52,7 +58,11 @@ class Payments:
         if not re.fullmatch(r"[0-9]{6,24}",number) or not 2<=len(name.strip())<=80:
             raise DomainError("Enter the test destination account and holder.")
         with self.s.db.transaction(True) as c:
-            self.s._access(c,user,circle)
+            if c.execute("""SELECT 1 FROM ownership_totals b JOIN terms t ON t.id=b.term
+                    WHERE t.circle_id=? AND b.owner=? AND b.balance>0""",(circle,user)).fetchone():
+                require_current(c)  # former participants may still need to settle
+            else:
+                self.s._access(c,user,circle)
             version=c.execute("SELECT COALESCE(MAX(version),0)+1 FROM destinations WHERE circle_id=? AND owner=?",(circle,user)).fetchone()[0]
             key=uid()
             c.execute("INSERT INTO destinations VALUES(?,?,?,?,?,?,NULL,?)",(key,circle,user,version,
@@ -78,9 +88,8 @@ class Payments:
 
     def destination_details(self,user,circle,key):
         with self.s.db.transaction() as c:
-            role=self.s._access(c,user,circle)["role"]
             dest=c.execute("SELECT * FROM destinations WHERE id=? AND circle_id=?",(key,circle)).fetchone()
-            if not dest or (dest["owner"]!=user and role!="steward"):
+            if not dest or (dest["owner"]!=user and self.s._access(c,user,circle)["role"]!="steward"):
                 raise DomainError("Destination unavailable.",404)
             return dict(json.loads(self.security.decrypt(dest["account"])),version=dest["version"])
 
@@ -101,7 +110,7 @@ class Payments:
 
     def _create(self,c,kind,circle,owner,amount,client_key,request,dest,policy,cap):
         wire="cs-"+uid()
-        if kind=="payout":
+        if kind=="payout" and request is not None:
             failed=c.execute("SELECT COUNT(*) FROM intents WHERE request_id=? AND sent IS NOT NULL AND state='failed'",(request,)).fetchone()[0]
             wire="cs-pay-"+digest([self.s.db.account,request,failed])[:32]
         key=wire
@@ -138,7 +147,7 @@ class Payments:
 
     def _sign(self,c,user,key,sig):
         i=c.execute("SELECT * FROM intents WHERE id=?",(key,)).fetchone()
-        if not i or i["kind"]!="payout":
+        if not i or i["kind"]!="payout" or money.binding(c,key):
             raise DomainError("Payout not found.",404)
         self.s._access(c,user,i["circle_id"],True)
         if i["state"] not in ("draft","queued") or sig!=i["digest"]:
@@ -177,6 +186,11 @@ class Payments:
         if not run or not run["complete"] or run["end"]<self.s.now()-86400:
             return False
         if c.execute("SELECT 1 FROM pauses WHERE scope IN ('account',?)",(circle,)).fetchone():
+            return False
+        if (c.execute("SELECT 1 FROM ownership_totals WHERE balance<0 LIMIT 1").fetchone() or
+                c.execute("SELECT 1 FROM fund_summary WHERE cash<0 LIMIT 1").fetchone()):
+            # All periods use the same provider account. A negative source
+            # cannot be financed by spending a different period's cash.
             return False
         if c.execute("SELECT 1 FROM findings WHERE (circle_id IS NULL OR circle_id=?) AND severity='material' AND state!='resolved'",(circle,)).fetchone():
             return False
@@ -244,12 +258,28 @@ class Payments:
                 c.execute("UPDATE intents SET due=? WHERE id=? AND sent IS NOT NULL AND state NOT IN ('stale','failed')",(now,notice["intent"]))
                 c.execute("UPDATE inbox SET state='processed' WHERE id=?",(notice["id"],))
             i=c.execute("""SELECT * FROM intents WHERE state IN ('queued','pending','uncertain','settling','return_pending')
-                AND due<=? ORDER BY due,created,rowid LIMIT 1""",(now,)).fetchone()
+                AND due<=? AND ((SELECT restored FROM environment) IS NULL OR NOT EXISTS
+                (SELECT 1 FROM term_intents x WHERE x.intent=intents.id)) ORDER BY due,created,rowid LIMIT 1""",(now,)).fetchone()
             if not i:
                 return bool(notice)
+            link=money.binding(c,i["id"])
+            if link:
+                require_current(c)
             lookup_only=i["kind"]=="payout" and c.execute("SELECT 1 FROM restore_requests WHERE request_id=?",(i["request_id"],)).fetchone()
             send=i["sent"] is None and not lookup_only
-            if send and i["kind"]=="payout":
+            if send and link and i["kind"]=="collection" and not money.collection_open(c,link,i["owner"],self.s.now()):
+                c.execute("UPDATE intents SET state='stale' WHERE id=?",(i["id"],))
+                return True
+            if send and link and i["kind"]=="payout":
+                try:
+                    ready=money.authorize_claim(self,c,link,self.s.now())
+                except DomainError:
+                    c.execute("UPDATE intents SET state='stale' WHERE id=?",(i["id"],))
+                    return True
+                if not ready or not self._open(c,i["circle_id"]):
+                    c.execute("UPDATE intents SET due=? WHERE id=?",(now+60,i["id"]))
+                    return True
+            elif send and i["kind"]=="payout":
                 try:
                     self._validate_signers(c,i)
                 except DomainError:
@@ -264,6 +294,7 @@ class Payments:
             # Commit claim before calling the provider. A crash here only permits a GET.
             c.execute("""UPDATE intents SET sent=COALESCE(sent,?),state='uncertain',due=?,attempts=attempts+1
                          WHERE id=?""",(now,now+max(60,min(3600,2**min(i["attempts"]+1,12))),i["id"]))
+            money.provider_state(c,link,"uncertain")
         try:
             obj=None
             if not send or i["kind"]=="payout":
@@ -285,6 +316,7 @@ class Payments:
                 checkout=url if parsed.scheme=="https" and parsed.netloc in ("checkout.xendit.co","checkout-staging.xendit.co") else None
                 c.execute("""UPDATE intents SET remote_id=?,checkout=COALESCE(?,checkout),provider_status=?,state=?,
                     paid_at=COALESCE(paid_at,?),due=? WHERE id=?""",(obj["id"],checkout,obj["status"],state,at,now+min(3600,60*2**min(6,i["attempts"])),i["id"]))
+                money.provider_state(c,link,state)
                 if state=="failed" and i["kind"]=="payout":
                     c.execute("DELETE FROM restore_requests WHERE request_id=?",(i["request_id"],))
             if state in ("settling","return_pending"):
@@ -330,6 +362,9 @@ class Payments:
                     settled=r.get("status")=="SUCCESS" and r.get("settlement_status")=="SETTLED")
 
     def observe(self,c,i,row,*,correction=False):
+        link=money.binding(c,i["id"])
+        if link:
+            require_current(c)
         e=self.evidence(c,i,row)
         if not e["settled"]:
             if row.get("status") not in ("SUCCESS","PENDING"):
@@ -372,5 +407,7 @@ class Payments:
                 c.execute("UPDATE source_contributions SET remaining=remaining+? WHERE id=?",(e["gross"],i["id"]))
             elif full:
                 c.execute("UPDATE requests SET status='reversed',decision_reason='Linked test provider return settled.' WHERE id=?",(i["request_id"],))
+        if link:
+            money.post_provider(self,c,link,i,e)
         c.execute("UPDATE intents SET state=? WHERE id=?",(state,i["id"]))
         return "posted"

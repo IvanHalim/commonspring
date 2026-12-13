@@ -1,26 +1,24 @@
-# Commonspring v0.3 implementation status
+# Commonspring 0.4.0 · implementation status
 
-## Starting point and stages
+## Software
 
-The local v0.2 tree passed 89 backend tests and 11 Chromium browser scenarios before v0.3 edits. Its six-account synthetic demo held Rp4,400,000, including Rp950,000 reserved and Rp1,000,000 protected. All runs use separate temporary databases. The v0.2 source archive remains available.
+The FastAPI service, SQLite schema 4, command worker and vanilla JavaScript client implement three versioned arrangements. The original charter and its cash remain unchanged. A fresh test seed adds a fictional completed year. Real historical files receive no award or personal claim.
 
-| Stage | Acceptance items from the release brief | Evidence to collect |
+| Stage | Result | Evidence |
 | --- | --- | --- |
-| Preserve v1/v2 history and isolate environments | 1–2 | Populated upgrades, source labels, rejected mode changes |
-| Implement provider commands, callbacks and reconciliation | 3–8, 14 | Authenticated transport construction, fixture failures, duplicates, balance differences, restore |
-| Protect privileged accounts, govern changes and record participation | 9–13 | Authentication and role transitions, frozen ballots, UTC periods and confidential case access |
-| Exercise the application and package it | 15–16 | Browser workflows and installation from the extracted source archive |
-| Measure demand, costs and manual work | 17–19 | Local mixed-load measurements and reproducible monthly estimates |
-| Assess readiness | All | Source-backed custody record, ASVS self-assessment, external evidence register |
+| Establish baseline and plan | Original 110 tests passed. Demo reconciled. No previous work discarded. | [Plan and decisions](docs/PRODUCT_DECISIONS_V0_4.md) |
+| Preserve prior contracts | Populated v1–v3 upgrades, interrupted migration and restart tested | [Backfill and recovery](docs/MIGRATIONS.md) |
+| Add agreements and earned vetoes | Calendar credit, adjustments, exclusive holds, acceptance digests, exercise and unused release | [Templates and examples](docs/TERMS.md) |
+| Add accounting and authorization | Exact IDR, private balances, gift and grant reservations, two signatures, exit and returns | [Accounting](docs/MONEY.md) · [Authority](docs/PERMISSIONS.md) |
+| Integrate requests, cases and UI | Private statements, rate limits, recusal, scoped holds, review, appeal and desktop/mobile flows | [User guide](docs/USER_GUIDE.md) · [Verification](VERIFICATION.md) |
+| Measure and package | Seeded comparisons, mixed-load runs and local offline distribution | [Simulator](docs/SCENARIOS.md) · [Performance](docs/PERFORMANCE.md) · [Cost model](docs/COST_AND_SCALING.md) |
 
-Xendit development-key, business-account and callback credentials were absent during baseline inspection. Only documented API calls with explicit test-mode credentials are permitted. Actual sandbox checks and external agreements have separate evidence requirements.
+The new evidence field accepts text, including alternative statements. The duplicate check uses category and expense month, so a genuine mismatch needs human review. Late admissions accept separately. Changing terms requires a new period. Shared residual money stays in its original period. No automatic transfer to a renewal or user-controlled liquidation exists. A restored snapshot stays quarantined for period mutations without authoritative later history.
 
+## Provider sandbox
 
-## Implemented and exercised
+No request reached a provider sandbox. The disconnected transport supplies the local evidence. Period collection intents can use the test adapter. A delayed-fee allowance conflicts with the accepted zero-fee outgoing policy, so new period payouts are disabled there. Legacy provider functionality and the live-mode block remain intact. See [provider status](docs/PROVIDER.md).
 
-All five local stages are implemented. Schema 3, test-provider adapters and immutable environment isolation run against disposable files. Historical simulation sources remain readable. Executed evidence by acceptance item appears in the verification report. Browser, workload, security and custody evidence are distinct deliverables.
+## Live readiness
 
-- The financial core, recovery, governance and account tests pass in the local suite. The actual provider sandbox awaits secure credentials and callback access.
-- The three workload scenarios, indexed-query comparison, protected restore drill and configurable monthly estimates are complete. The base model is Rp17,596,911 per month before unpriced external items.
-- The assessment enumerates all 345 ASVS 5.0.0 rows. No independent assessor or live custodian is appointed.
-- The release is packaged from an explicit manifest with its locked offline installer wheels for CPython 3.15 on Apple Silicon. Final extraction and startup evidence is in [the verification report](VERIFICATION.md). Remaining external tasks and prospective responsible roles are listed in [readiness](docs/READINESS.md).
+No deployment, live payment, account, custody authorization or independent assessment. Legal and contract classification, beneficial ownership, safeguarded custody, third-party payment privileges, effective fee and shortfall authority, evidence governance, independent identity controls, dispute staffing, off-host recovery and larger backups need external work. [Readiness](docs/READINESS.md) · [Limitations](docs/SECURITY_AND_LIMITATIONS.md)

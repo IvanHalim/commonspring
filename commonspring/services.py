@@ -235,6 +235,9 @@ class Service(Authority, Community, Cases, Governance):
                     continue
                 conn.execute("UPDATE requests SET status='withdrawn',decision_reason='Applicant left the circle.',decided_at=? WHERE id=?", (self.now(), req["id"]))
                 self._audit(conn, circle_id, user_id, "request.withdrawn", req["id"])
+            from . import terms, support
+            support.depart(conn, circle_id, user_id, self.now())
+            terms.membership_left(conn, circle_id, user_id, self.now())
             conn.execute("UPDATE memberships SET active=0 WHERE circle_id=? AND user_id=?", (circle_id, user_id))
             conn.execute("""UPDATE eligible_voters SET revoked=1 WHERE user_id=? AND request_id IN
                 (SELECT id FROM requests WHERE circle_id=? AND status='voting')""", (user_id, circle_id))
@@ -479,6 +482,7 @@ class Service(Authority, Community, Cases, Governance):
             return [dict(r) for r in conn.execute("""SELECT m.id,m.occurred AS created_at,m.kind,m.gross-m.fee AS amount,
                 m.gross,m.fee,m.parent AS reversal_of,i.request_id,i.owner=? AS is_mine,'Member' AS subject_name,
                 '' AS reason FROM movements m JOIN intents i ON i.id=m.intent WHERE i.circle_id=?
+                AND NOT EXISTS(SELECT 1 FROM term_intents ti WHERE ti.intent=i.id)
                 ORDER BY m.occurred DESC,m.rowid DESC LIMIT ? OFFSET ?""",(user_id,circle["id"],limit,offset))]
 
         rows = conn.execute("""SELECT l.*,u.name AS subject_name,
@@ -522,13 +526,13 @@ class Service(Authority, Community, Cases, Governance):
             data["requests"] = [self._request_view(conn, user_id, req, circle) for req in requests]
             data["ledger"] = self._ledger_view(conn, user_id, circle)
             data["audit"] = []
-            for event in conn.execute("SELECT * FROM audit_events WHERE circle_id=? ORDER BY created_at DESC,rowid DESC LIMIT 100", (circle_id,)):
+            for event in conn.execute("SELECT * FROM audit_events WHERE circle_id=? AND event NOT LIKE 'term.%' ORDER BY created_at DESC,rowid DESC LIMIT 100", (circle_id,)):
                 item = dict(event)
                 item.pop("actor_id")
                 item["details"] = json.loads(item["details"])
                 data["audit"].append(item)
             month = datetime.fromtimestamp(self.now(), timezone.utc).strftime("%Y-%m")
-            data["my_monthly_contribution"] = conn.execute("SELECT COALESCE(SUM(remaining),0) FROM source_contributions WHERE member=? AND circle_id=? AND period=?",(user_id,circle_id,month)).fetchone()[0]
+            data["my_monthly_contribution"] = conn.execute("SELECT COALESCE(SUM(remaining),0) FROM source_contributions WHERE NOT EXISTS (SELECT 1 FROM term_receipts r WHERE r.id=source_contributions.id) AND member=? AND circle_id=? AND period=?",(user_id,circle_id,month)).fetchone()[0]
             data["mode"] = self.db.mode
             data["server_time"] = self.now()
             return data

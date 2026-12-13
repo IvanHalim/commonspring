@@ -3,9 +3,23 @@
 import sqlite3
 import time
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
+from threading import Lock
 
 from .agreements import migrate_records
+
+
+# Sync FastAPI dependencies and handlers can run in different worker threads.
+# A single request-scoped container follows both context copies.
+write_checks = ContextVar("write_checks", default=None)
+
+
+def require_current(c):
+    """A cash statement cannot certify governance actions after an old snapshot."""
+    if c.execute("SELECT restored FROM environment").fetchone()[0] is not None:
+        from .domain import DomainError
+        raise DomainError("Restored copy. Agreement activity is paused until the authoritative history is recovered.", 409)
 
 
 class Database:
@@ -16,8 +30,12 @@ class Database:
         self.path = str(Path(path).resolve())
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
 
-    def connect(self):
-        conn = sqlite3.connect(self.path, timeout=15, isolation_level=None)
+        self._checkout = Lock()
+        self._active = 0
+        self._idle = []
+
+    def connect(self, *, reusable=False):
+        conn = sqlite3.connect(self.path, timeout=15, isolation_level=None, check_same_thread=not reusable)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA busy_timeout = 15000")
@@ -36,7 +54,7 @@ class Database:
             conn.execute("BEGIN IMMEDIATE")
             try:
                 current = conn.execute("PRAGMA user_version").fetchone()[0]
-                if current not in (0, 1, 2, 3):
+                if current not in (0, 1, 2, 3, 4):
                     raise RuntimeError("This database belongs to a newer Commonspring version.")
                 root = Path(__file__).parent
                 if current == 0:
@@ -55,7 +73,11 @@ class Database:
                     self._script(conn, root / "migrations" / "003.sql")
                     conn.execute("INSERT INTO environment VALUES (1,?,?,?,NULL,NULL)", (self.mode,self.account,int(time.time())))
                     conn.execute("PRAGMA user_version=3")
-                if current<3 and conn.execute("PRAGMA foreign_key_check").fetchone():
+                if current < 4:
+                    for part in ("004a.sql", "004b.sql", "004c.sql"):
+                        self._script(conn, root / "migrations" / part)
+                    conn.execute("PRAGMA user_version=4")
+                if current<4 and conn.execute("PRAGMA foreign_key_check").fetchone():
                     raise RuntimeError("Upgrade found an inconsistent reference.")
                 bound = conn.execute("SELECT mode,account FROM environment").fetchone()
                 if tuple(bound) != (self.mode,self.account):
@@ -79,13 +101,40 @@ class Database:
 
     @contextmanager
     def transaction(self, write=False):
-        conn = self.connect()
+        # Reuse the parsed schema during concurrent bursts. A connection has one
+        # borrower at a time. There are no idle handles once the burst finishes.
+        # Only SQLite arbitrates mutations, including across processes.
+        with self._checkout:
+            self._active += 1
+            conn = self._idle.pop() if self._idle else None
+        reusable = False
         try:
+            if conn is None:
+                conn = self.connect(reusable=True)
+            else:
+                conn.execute("PRAGMA busy_timeout=15000")
+                conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            if write:
+                for check in write_checks.get() or ():
+                    check(conn)
             yield conn
             conn.commit()
-        except Exception:
-            conn.rollback()
+            reusable = not conn.in_transaction
+        except BaseException:
+            if conn is not None:
+                conn.rollback()
             raise
         finally:
-            conn.close()
+            with self._checkout:
+                self._active -= 1
+                if reusable and self._active and len(self._idle) < 8:
+                    self._idle.append(conn)
+                    conn = None
+                closing_now = []
+                if not self._active:
+                    closing_now, self._idle = self._idle, []
+            if conn is not None:
+                conn.close()
+            for idle in closing_now:
+                idle.close()

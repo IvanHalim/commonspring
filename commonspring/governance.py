@@ -134,7 +134,7 @@ class Governance:
         original=policy["monthly"] if policy else 0
         h=c.execute("SELECT id,original,adjusted,reviewer FROM hardship WHERE circle_id=? AND member=? AND period=?",(circle,user,period)).fetchone()
         target=h["adjusted"] if h and h["reviewer"] and h["original"]==original else original
-        paid=c.execute("SELECT COALESCE(SUM(remaining),0) FROM source_contributions WHERE circle_id=? AND member=? AND period=?",(circle,user,period)).fetchone()[0]
+        paid=c.execute("SELECT COALESCE(SUM(remaining),0) FROM source_contributions WHERE NOT EXISTS (SELECT 1 FROM term_receipts r WHERE r.id=source_contributions.id) AND circle_id=? AND member=? AND period=?",(circle,user,period)).fetchone()[0]
         return dict(period=period,agreed=bool(policy),original=original,adjusted=target,paid=paid,outstanding=max(0,target-paid),participated=paid>0,hardship=dict(h) if h else None)
 
     def hardship_request(self,user,circle,period,amount,reason):

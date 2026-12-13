@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__
-from .db import Database
+from .db import Database, write_checks
 from .demo import demo_accounts, is_demo, seed_demo
 from .schemas import (AidRequest, CircleCreate, Comment, Contribution, InvitePreview, Join, Login,
                       Register, Reversal, Simulation, Vote)
@@ -27,7 +27,8 @@ from .payments import Payments
 from .reconciliation import Reconciliation
 from .schemas import Empty
 from .services import DomainError, Service
-from .simulation import simulate
+from .simulation import compare_terms, simulate
+from .schemas import Scenario
 
 STATIC = Path(__file__).with_name("static")
 COOKIE = "commonspring_session"
@@ -104,7 +105,11 @@ def create_app(database_path=None, demo=False, clock=None, secure_cookie=False, 
                         return JSONResponse({"error":"Request body is too large."},status_code=413)
                     body.extend(chunk)
                 request._body=bytes(body)
-        return await call_next(request)
+        checks = write_checks.set([])
+        try:
+            return await call_next(request)
+        finally:
+            write_checks.reset(checks)
 
     @app.middleware("http")
     async def security_headers(request, call_next):
@@ -301,6 +306,14 @@ def create_app(database_path=None, demo=False, clock=None, secure_cookie=False, 
     def simulation(data: Simulation, user=Depends(auth)):
         return simulate(data)
 
+    @app.post("/api/simulate/terms")
+    def scenarios(data: Scenario, user=Depends(auth)):
+        return compare_terms(data.seed)
+
+    from . import terms, money, support
+    support.add_routes(app,service,auth,sensitive,COOKIE)
+    money.add_routes(app,service,payments,auth,sensitive)
+    terms.add_routes(app,service,payments,auth,sensitive)
     add_routes(app, service, auth, sensitive)
     add_release_routes(app,service,payments,recon,auth,sensitive,COOKIE)
 

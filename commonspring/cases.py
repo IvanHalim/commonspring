@@ -1,5 +1,11 @@
 """Private complaints. Each write checks party, reviewer, conflict and stage in one transaction."""
 from .agreements import FALLBACK
+from . import review
+
+
+def due_at(kind, start, urgency):
+    return review.due(start, urgency) if kind in review.KINDS else start + TARGET[urgency]
+
 from .domain import DomainError, uid
 
 TARGET = {"urgent": 24 * 3600, "standard": 72 * 3600}
@@ -69,9 +75,12 @@ class Cases:
             WHERE v.circle_id=? AND m.active=1 AND m.role='member'
             AND v.user_id!=? AND v.user_id!=COALESCE(?, '') AND v.user_id!=COALESCE(?, '') AND v.user_id!=COALESCE(?, '')
             AND NOT EXISTS(SELECT 1 FROM case_conflicts x WHERE x.case_id=? AND x.user_id=v.user_id)
+            AND NOT EXISTS(SELECT 1 FROM review_links l JOIN terms t ON t.id=l.term
+                WHERE l.case_id=? AND t.activated IS NOT NULL AND NOT EXISTS(
+                SELECT 1 FROM participants p WHERE p.term=l.term AND p.user_id=v.user_id AND p.departed IS NULL))
             ORDER BY (SELECT COUNT(*) FROM cases c WHERE c.reviewer=v.user_id AND c.circle_id=v.circle_id
                       AND c.stage IN ('assigned','reviewing','decided')), v.enrolled_at,v.user_id LIMIT 1""",
-            (row["circle_id"], row["filer"], row["respondent"], row["first_decider"] if row["round"]==2 else None, exclude, row["id"])).fetchone()
+            (row["circle_id"], row["filer"], row["respondent"], row["first_decider"] if row["round"]==2 else None, exclude, row["id"], row["id"])).fetchone()
         return candidate[0] if candidate else None
 
     def _assign(self, conn, row, actor):
@@ -122,6 +131,8 @@ class Cases:
             raise DomainError("Choose both the record type and its reference.")
         if not kind:
             return set(), "", None
+        if kind in review.KINDS:
+            return review.link(conn, user, circle, kind, key), "", None
         if kind=="proposal":
             row=conn.execute("SELECT author,target,replacement FROM proposals WHERE id=? AND circle_id=?",(key,circle)).fetchone()
             if not row:
@@ -179,6 +190,8 @@ class Cases:
         with self.db.transaction(write=True) as conn:
             member = self._membership(conn, user, circle)
             self._limit(conn, "cases", "filer", user, self.now(), 8)
+            if data.link_kind in review.KINDS and len(data.evidence) < 10:
+                raise DomainError("Include private evidence or a supporting statement of at least ten characters.")
             named = data.respondent
             if data.contact_reference:
                 if named:
@@ -204,9 +217,11 @@ class Cases:
                 link_id,evidence,urgency,stage,round,created_at,phase_at,due_at) VALUES
                 (?,?,?,?,?,?,?,?,?,?,?,?,'escalated',1,?,?,?)""",
                 (case,circle,user,respondent,data.category,data.allegation,data.concern,data.requested,data.link_kind,
-                 data.link_id,data.evidence,urgency,self.now(),self.now(),self.now()+TARGET[urgency]))
+                 data.link_id,data.evidence,urgency,self.now(),self.now(),due_at(data.link_kind, self.now(), urgency)))
             conn.executemany("INSERT INTO case_conflicts VALUES (?,?)", [(case, person) for person in people])
             row = self._case(conn, case)
+            if data.link_kind in review.KINDS:
+                review.record(conn, row)
             self._event(conn, row, user, "received", "Private case received.")
             if excerpt:
                 self._event(conn, row, user, "reported_content", excerpt, "shared" if respondent == author else "filer")
@@ -248,6 +263,8 @@ class Cases:
             if role != "respondent":
                 result.update({key:row[key] for key in ("concern","requested","link_kind","link_id","evidence")})
             if role == "review":
+                if row["link_kind"] in review.KINDS:
+                    result["procedure"] = review.procedure(conn, row)
                 result["filer_name"] = conn.execute("SELECT name FROM users WHERE id=?", (row["filer"],)).fetchone()[0]
             result["timeline"] = [dict(r) for r in conn.execute("""SELECT event,body,round,created_at,audience,
                 CASE WHEN event IN ('assigned','received','escalated','urgent_escalation','remedy_pending','fallback_available','conflict')
@@ -277,11 +294,14 @@ class Cases:
                 if step == "acknowledge" and stage == "assigned":
                     conn.execute("UPDATE cases SET stage='reviewing' WHERE id=?", (case,))
                     self._event(conn, row, user, "acknowledged", "The reviewer acknowledged the case.")
+                elif step in ("hold", "release"):
+                    review.hold(conn, row, user, step, data.body, self.now())
+                    self._event(conn, row, user, step, data.body, "review")
                 elif step == "urgency" and stage in ("assigned","reviewing"):
                     if row["category"] == "misuse" and data.urgency != "urgent":
                         raise DomainError("Suspected financial misuse retains urgent classification.", 409)
                     conn.execute("UPDATE cases SET urgency=?,due_at=? WHERE id=?",
-                                 (data.urgency,row["phase_at"]+TARGET[data.urgency],case))
+                                 (data.urgency,due_at(row["link_kind"], row["phase_at"], data.urgency),case))
                     self._event(conn, row, user, "classified", "Response target classified as " + data.urgency + ".")
                 elif step == "decide" and stage == "reviewing":
                     if len(data.body.strip()) < 10:
@@ -337,7 +357,7 @@ class Cases:
             conn.execute("""INSERT OR IGNORE INTO case_conflicts SELECT case_id,actor FROM case_events
                 WHERE case_id=? AND event='initial_decision'""", (case,))
             conn.execute("UPDATE cases SET round=2,remedy='',phase_at=?,due_at=? WHERE id=?",
-                         (self.now(), self.now()+TARGET[row["urgency"]],case))
+                         (self.now(), due_at(row["link_kind"], self.now(), row["urgency"]),case))
             row = self._case(conn,case)
             self._event(conn,row,user,"appealed",data.body,role)
         elif step == "retry":
@@ -388,6 +408,7 @@ class Cases:
                 VALUES (?,?,?,?,?,?,?,?)""",(uid(),recipient,circle,request,message,self.now(),remedy,target))
 
     def _valid_remedy(self, conn, row, remedy):
+        review.validate(conn, row, remedy)
         if remedy == "correction" and (row["link_kind"] != "transaction" or not conn.execute(
                 """SELECT 1 FROM ledger WHERE id=?1 AND circle_id=?2 AND kind!='reversal' UNION ALL SELECT 1 FROM movements m JOIN intents i ON i.id=m.intent WHERE m.id=?1 AND i.circle_id=?2 AND m.parent IS NULL""", (row["link_id"],row["circle_id"])).fetchone()):
             raise DomainError("A correction needs a linked original ledger entry.",409)
@@ -422,6 +443,8 @@ class Cases:
     def _complete_remedy(self, conn, row, user, note):
         remedy, circle, target = row["remedy"], row["circle_id"], row["link_id"]
         self._valid_remedy(conn,row,remedy)
+        if row["link_kind"] in review.KINDS:
+            review.complete(conn,row,user,note,self.now())
         if remedy == "correction":
             if not conn.execute("""SELECT 1 FROM ledger WHERE circle_id=?1 AND reversal_of=?2 UNION ALL SELECT 1 FROM movements m JOIN intents i ON i.id=m.intent WHERE i.circle_id=?1 AND m.parent=?2 AND m.kind IN ('refund','return')""", (circle,target)).fetchone():
                 raise DomainError("Await the separately authorized linked ledger correction.",409)

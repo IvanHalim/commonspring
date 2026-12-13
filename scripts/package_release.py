@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Commonspring_v0.3"
+NAME = "Commonspring_v0.4"
 FILES = """
 .gitattributes .gitignore offline/wheel_manifest.json README.md CHANGELOG.md IMPLEMENTATION_STATUS.md VERIFICATION.md CODEX_HANDOFF.md
 bootstrap.py run.py requirements.txt requirements-dev.txt requirements-browser.txt
@@ -32,6 +32,12 @@ commonspring/protection.py commonspring/provider.py commonspring/reconciliation.
 commonspring/release_api.py commonspring/worker.py commonspring/migrations/003.sql commonspring/static/workspace.js
 scripts/benchmark.py scripts/cost_model.py scripts/recovery.py scripts/worker.py
 tests/browser_finance.py tests/provider_fixture.py tests/test_account_governance_v3.py tests/test_operations_v3.py tests/test_payments_v3.py
+
+commonspring/migrations/004a.sql commonspring/migrations/004b.sql commonspring/migrations/004c.sql
+commonspring/terms.py commonspring/money.py commonspring/support.py commonspring/review.py commonspring/static/terms.js
+scripts/benchmark_terms.py scripts/scenarios.py tests/browser_terms.py tests/test_terms.py tests/test_money.py
+tests/test_support_v4.py tests/test_cost_v4.py docs/PRODUCT_DECISIONS_V0_4.md docs/TERMS.md docs/MONEY.md
+docs/SCENARIOS.md docs/scenarios.json docs/PERFORMANCE.md docs/legacy_benchmark_v4.json docs/term_benchmark.json
 """.split()
 
 
@@ -44,13 +50,15 @@ def release_wheels(wheelhouse=None):
     directory=wheelhouse or ROOT/"offline"/"wheels"
     # An existing verified release can supply the same locked distributions for a local rebuild.
     previous=ROOT/(NAME+".zip")
+    if not previous.is_file():
+        previous=ROOT/"Commonspring_v0.3.zip"
     archive=ZipFile(previous) if not directory.is_dir() and previous.is_file() else None
     try:
         for name,expected in sorted(lock.items()):
             if Path(name).name!=name or not name.endswith(".whl"):
                 raise ValueError("Unexpected offline package name")
             relative="offline/wheels/"+name
-            data=archive.read(NAME+"/"+relative) if archive else (directory/name).read_bytes()
+            data=archive.read(previous.stem+"/"+relative) if archive else (directory/name).read_bytes()
             if hashlib.sha256(data).hexdigest()!=expected:
                 raise ValueError("Offline wheel differs from the pinned release manifest: "+name)
             yield relative,data
@@ -60,7 +68,7 @@ def release_wheels(wheelhouse=None):
 
 
 def member(archive,relative,data):
-    info=ZipInfo(f"{NAME}/{relative}",(2026,12,11,0,0,0))
+    info=ZipInfo(f"{NAME}/{relative}",(2026,12,14,0,0,0))
     info.external_attr=0o100644 << 16
     info.compress_type=ZIP_DEFLATED
     archive.writestr(info,data)

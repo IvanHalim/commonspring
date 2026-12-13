@@ -51,3 +51,26 @@ class SimulationTests(unittest.TestCase):
                 self.assertGreaterEqual(row['closing'],0)
                 if row['paid']:
                     self.assertGreaterEqual(row['closing'],settings.reserve_floor)
+
+
+class AgreementComparison(unittest.TestCase):
+    def test_same_schedule_integer_sources_uncertainty_and_renewals(self):
+        from commonspring.simulation import compare_terms
+        result = compare_terms(42)
+        self.assertEqual(result, compare_terms(42))
+        self.assertNotEqual(result["items"], compare_terms(81)["items"])
+        self.assertEqual(len(result["items"]),15)
+        money = {r["paid"]+r["unused"]+r["reserved"] for r in result["items"]}
+        self.assertEqual(len(money),1)
+        self.assertEqual(len({r["requested"] for r in result["items"]}),1)
+        for r in result["items"]:
+            self.assertEqual(r["paid"],sum(r["distribution"]))
+            self.assertEqual(r["paid"],r["gifts"]+r["shared"]+r["own"])
+            self.assertEqual(r["recommitted"],0)
+            self.assertEqual(r["blocked"]+r["released_at_renewal"],3 if r["veto"] else 0)
+            if r["arrangement"]=="personal":
+                self.assertEqual(r["shared"]+r["no_quorum"]+r["blocked"]+r["rejected"],0)
+            if r["scenario"]=="Repeated obstruction" and r["veto"]:
+                self.assertEqual(r["blocked"],3)
+                if r["arrangement"]=="hybrid":
+                    self.assertGreater(r["events"][0]["paid"],0)

@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.twofactor.totp import TOTP
 
 from .domain import DomainError, uid
+from .db import write_checks
 from .security import hash_token, hash_password, verify_password
 
 
@@ -137,12 +138,19 @@ class Protection:
         c.execute("INSERT INTO ops_log(actor,action,scope,at) VALUES(?,'credentials changed','account',?)",(user,self.s.now()))
 
     def require(self, user, token):
-        with self.s.db.transaction() as c:
+        def verify_session(c):
             proof = c.execute("""SELECT p.stepped FROM session_proof p JOIN sessions s USING(token_hash)
                 JOIN factors f ON f.user_id=s.user_id AND f.active=1 WHERE s.user_id=? AND s.token_hash=?
                 AND s.expires_at>?""",(user,hash_token(token),self.s.now())).fetchone()
             if not proof or proof[0] is None or proof[0]<self.s.now()-300:
                 raise DomainError("Open Account security and verify your authenticator for this action (5 minutes).",403)
+
+        with self.s.db.transaction() as c:
+            verify_session(c)
+        # Re-read the same session proof after any wait for the writer lock.
+        guards = write_checks.get()
+        if guards is not None:
+            guards.append(verify_session)
 
     def sessions(self,user,token):
         with self.s.db.transaction(True) as c:

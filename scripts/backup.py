@@ -27,6 +27,14 @@ def main():
             if src.execute("SELECT 1 FROM sqlite_master WHERE name='environment'").fetchone() and src.execute("SELECT mode FROM environment").fetchone()[0]!="simulation":
                 raise ValueError("Use scripts/recovery.py for protected provider backups.")
             src.backup(dst)
+            dst.execute("PRAGMA foreign_keys=ON")
+            if dst.execute("PRAGMA user_version").fetchone()[0] >= 4:
+                # Even a snapshot with no terms might predate a later commitment.
+                dst.execute("UPDATE environment SET restored=unixepoch(),cleared=NULL")
+                dst.execute("DELETE FROM sessions")
+                dst.commit()
+            if dst.execute("PRAGMA foreign_key_check").fetchone():
+                raise RuntimeError("Backup contains inconsistent records.")
             result = dst.execute('PRAGMA integrity_check').fetchone()[0]
             if result != 'ok':
                 raise RuntimeError(f'Backup integrity check: {result}')

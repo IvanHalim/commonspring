@@ -1,47 +1,58 @@
-# Commonspring v0.3 verification · 11 December 2026
+# Verification and acceptance matrix · Commonspring 0.4.0
 
-## Environment and scope
+**Local developer verification, 14 December 2026.** Apple arm64 macOS 13.4, eight reported logical CPUs, CPython 3.15.2, SQLite 3.54.1, FastAPI 0.141.1, cryptography 51.0.1, Playwright 1.62.0 and Chromium 158.0.8127.109. All tests used fresh local synthetic databases. No working database, live provider or real evidence was used.
 
-Apple arm64 macOS 13.4, eight reported logical CPUs, Python 3.15.2, SQLite 3.54.1, FastAPI 0.141.1, cryptography 51.0.1, Playwright 1.62.0 and Chromium 158.0.8127.108. All test databases, accounts, recipients and bank details were synthetic and disposable. The working circle database was not opened. No live or credentialed provider payment was attempted.
-
-Before modification the existing v0.2 checkout passed 89 backend tests and eleven Chromium scenarios. The six-account seed had Rp5,000,000 in contributions, Rp600,000 paid, Rp950,000 reserved, Rp1,000,000 protected and Rp2,450,000 available. A directly executed simulator run produced 12 monthly rows.
+The unmodified v0.3 baseline passed 110 tests in 28.325 s. A disposable TestClient demo authenticated Maya, returned Rp4,400,000 cash, Rp950,000 held, Rp1,000,000 protected and Rp2,450,000 available. Its simulator produced 12 months.
 
 ## Acceptance matrix
 
-| Brief item | Executed evidence | Outcome and scope |
+| Requirement | Executed local evidence | Result |
 | --- | --- | --- |
-| 1. Upgrade and history | `test_migration`, `PopulatedV2` | Original v1/v2 records, ballot weights, case evidence, reservations and acceptances preserved. Repeated initialization and interrupted migration covered. |
-| 2. Isolated environments | `test_forged_mismatched_delayed_unknown_and_isolation`, `test_test_only_wire_contract` | Wrong mode/account refused; manual contributions cannot enter a provider file. |
-| 3. Contributions and payouts | `test_exactly_once_concurrent_send_confirm_and_fee`, authority suite, finance browser | Settled test money, eligible signers, applicant exclusion, exact fee and one payout. |
-| 4. Replay and concurrency | Payment concurrency/receipt tests and benchmark | Stable references, duplicate receipts and overlapping workers produce one effect. |
-| 5. Acceptance with lost response | `test_timeout_holds_and_recovery_get_only` | No second send. Reservations survive applicant departure. |
-| 6. Wrong evidence and destination | Invalid callbacks, mismatched business/IDR/principal/account and changed destination/role tests | Reject or quarantine while retaining original cash and approval boundaries. |
-| 7. Timing, fees and reversals | Delayed/expired invoice, payout failure and incoming return, partial/full refund, daily fee allocation tests | Principal, net, unbilled fee holds, allocated fees, retained fees and positive remainder checked. Returns/refunds include fault-injected shapes. |
-| 8. Independent-source comparison | Missing/extra row, provider cash delta, pagination checkpoint and repeated-run tests | Unknown transfers persist as findings; incomplete pages cannot mark a clean run. A separate reviewer resolves with evidence. |
-| 9. Account protection | `test_account_governance_v3`, MFA browser paths | Enrollment, replay, rate limits, codes, password rotation, session revocation and five-minute step-up exercised. |
-| 10. Governance | Frozen replacement, notice/quorum, prospective terms, historical ballot tests | Conflicted voters excluded. Legacy HTTP appointment cannot grant a role. Rule changes retain earlier snapshots. |
-| 11. Cases and escalation | Case/API suites, private fallback and former-member browser paths | Recusal and party-scoped fields enforced; routing preferences retained without external contact. |
-| 12. Monthly credits | UTC boundary, delayed paid event, split circles, three amount examples, partial/full refunds, private hardship tests | One global monthly credit in its financial namespace. Amount due tracked independently. |
-| 13. Voting and privacy | Vote, case and governance suites, source membership and credit isolation tests | No weight or authority derived from payment size, a negative vote, score or case filing. |
-| 14. Protected restore | `test_restore_older_queued_payout_cannot_resend` and benchmark drill | Wrong key rejected. Snapshots taken before the local proposal and after queuing both recover the original executed payout. Roles and audit history survive. Resumption needs reconciliation and review. |
-| 15. Browser flows | `browser_smoke.py`, `browser_finance.py` | Tested member, steward, independent case reviewer and operator flows, narrow layouts, keyboard access, private data and access-denied state. |
-| 16. Release installation | `scripts/verify_release.py` | Disposable extract checks allowlist, CRCs, file bytes, fresh environment, startup, authentication, fund, simulator and tests. See release execution below. |
-| 17. Economics | `test_cost_minimum_tax_distribution_and_growth` and cost scenarios | First-month/minimum billing, no billable activity, small contributions, labor and marginal projections checked. |
-| 18. Scaling | `scripts/benchmark.py` at 100, 1,000 and 10,000 active members | Zero unexpected errors in three short, eight-thread local bursts. Resource use and writer conflicts reported. |
-| 19. Routine operations and overload | Worker/tick, fee-allocation, stale/overload tests, measured manual inventory | Incoming effects continue, outgoing commands pause, durable receipts drain and mandatory approvals remain. |
+| Preserve existing rights and data | `test_migration`, `PopulatedV2` | Original postings, signatures, private cases and votes retained, interrupted 004 rollback and retry. No inferred acceptance, token or ownership. |
+| All three arrangements | `test_money`, `test_support_v4` | Distinct spending authority, source-preserving hybrid rounding, self-only privacy, Rp1m/Rp300k/Rp200k example and gifts exceeding savings. |
+| Confirmed cash and reservations | Money and original payments suites | Competing withdrawals, pledges, grants and dispatch cancellation serialize. Forgery, duplicates, fees, delayed evidence, stale destination and credential rotation covered. |
+| Canonical 1 · first year | `test_terms` | Calendar anniversary, approved adjustment, actual participation, price independence and late confirmation. No retroactive commitment. |
+| Canonical 2–3 · exclusivity and choice | `test_terms` | Two proposed circles racing for one token, release, explicit decline, stale acceptance, cancellation, expiry and competing activation. |
+| Canonical 4–5 · count and actual veto | `test_nine_one_absolute_veto_idempotent_cannot_clone_or_override` | 9 yes to 1 no, 3 committed to 2 unspent. Shared reservation released, vetoed case final, next month allowed. |
+| Canonical 6 · partial support | `test_hybrid_preserves_exact_gift_after_veto_and_releases_if_minimum_lost`, browser | Own funds and gift settled without the vetoed grant. Insufficient independent sources released. |
+| Canonical 7 · replay | Term, support and finance restore tests | Overlap, at-capacity evaluation, retry, concurrent use and earlier snapshots cannot duplicate an award or send. |
+| Frequency and evidence | Support API and clock tests | Rolling cap at the exact boundary, private withdrawal exemption, same need links, review of urgent exception, encrypted evidence access, rejected versus no quorum, cooldown removal. |
+| Cases and appeals | `test_cases`, linked support tests | Independent recusal, assignment failure and overdue state, appeal, case-scoped hold and procedural correction. Ordinary disagreement cannot invalidate a veto. |
+| Account security | Account and HTTP suites, browser | TOTP enrollment and step-up, session revocation between proof and mutation, expired proof leaves pledge unposted. |
+| Operations | Provider fixture, restore, cost, scenario and benchmark suites | Matching and mismatched cash, delayed or uncertain settlement, source-aware return, zero-fee restriction, retained old-state quarantine and workload estimates. |
+| Client and handoff | Browser suites and release verifier | Desktop and narrow screens, legacy controls, private support workflow, archive validation, clean setup and offline startup. |
 
-## Commands and evidence
+## Commands and observed scope
 
-- `.venv/bin/python -m unittest discover -s tests -t . -q` passed **110 tests** in 28.191 seconds on the working tree. Tests exercise both known historical schemas and disconnected provider evidence.
-- `.venv/bin/python tests/browser_smoke.py --browser-config /path/to/chrome.json` exercises eleven simulation workflows; `.venv/bin/python tests/browser_finance.py --browser-config /path/to/chrome.json` exercises the separate fixture finance workflow. Browser launch uses temporary loopback servers.
-- `.venv/bin/python scripts/benchmark.py` produced the retained raw timing report. At 1,000 active people the dashboard p95 was 16.258 ms in the recorded burst. At 10,000 people the encrypted restore took 0.56 seconds. Each run verified cash, held funds, one payout, circle isolation and recovery. [Raw results](docs/benchmark_results.json) · [Cost and scaling report](docs/COST_AND_SCALING.md)
-- `python3 scripts/cost_model.py` produced the low/base/high monthly estimates. `.venv/bin/python -m pip check` found no broken runtime requirements. The FastAPI TestClient reports a deprecation notice for its httpx transport. The test client is development-only.
-- `python3 scripts/package_release.py` assembles 88 allowlisted source/manifest files and 19 locked CPython 3.15 Apple Silicon installer wheels. The browser runtime is a separate development dependency. The manifest lists each wheel SHA-256. The locally built native pydantic_core comes from its pinned source release with user-home paths remapped.
+Run from the project root using a disposable environment. The browser configuration used the installed Chrome executable at `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` with the argument `--disable-background-networking`. That local JSON is outside the ZIP.
 
-## Release execution
+```sh
+.venv/bin/python -m unittest discover -s tests -t . -q
+.venv/bin/python -m unittest tests.test_money tests.test_terms tests.test_support_v4 -q
+.venv/bin/python -m pip check
+.venv/bin/python tests/browser_smoke.py --browser-config /tmp/commonspring-v04-chrome.json
+.venv/bin/python tests/browser_finance.py --browser-config /tmp/commonspring-v04-chrome.json
+.venv/bin/python tests/browser_terms.py --browser-config /tmp/commonspring-v04-chrome.json
+.venv/bin/python scripts/benchmark.py
+.venv/bin/python scripts/benchmark_terms.py
+.venv/bin/python scripts/scenarios.py --seed 42
+.venv/bin/python scripts/cost_model.py
+.venv/bin/python scripts/package_release.py
+.venv/bin/python scripts/verify_release.py
+git diff --check
+```
 
-On the Apple Silicon test machine, `python3 scripts/verify_release.py` verified all 107 archive entries, including the hashes of the bundled wheels. A clean extraction installed offline in a new virtual environment, started on loopback, authenticated a synthetic member and served the original fund and simulator. All 110 backend tests passed from the extraction. The backup passed its integrity check and the tool refused to overwrite it.
+- The initial integrated suite passed 159 tests in 48.597 seconds. After adding the backup regression, the full working suite passed **160 tests** in 48.307 seconds. A separate targeted pass ran 44 agreement, ownership and support tests in 14.883 seconds. The pinned environment passed pip checks. FastAPI TestClient emits a development-only httpx deprecation warning.
+- Chromium passed the eleven existing simulation workflows, the isolated finance fixture and six new workflow groups. The new run exercised all six accounts, commitment and unanimous acceptance, a Rp1,000,001 split, private evidence, step-up expiry and retry, a 4–1 vote, a real veto, a Rp300,000 partial payout, a blocked private dispute, former-member settlement and 15 comparisons. Tested 320 and 1370 px widths. No formal accessibility audit or user study was performed.
+- [Local performance](docs/PERFORMANCE.md) covers 100, 1,000 and 10,000 seeded users. [Cost projections](docs/COST_AND_SCALING.md) and [seeded scenarios](docs/SCENARIOS.md) describe explicit assumptions. At 1,000 people the measured pledge p95 was 68.145 ms. The illustrative monthly subtotal is Rp19,780,271. It is not a provider quote. The projected 24-month base footprint exceeds the 128 MiB protected snapshot limit.
+- Release verification checks the exact 111-file source allowlist, 19 hash-pinned installer wheels, CRCs and byte equality. It extracts into a fresh directory, installs offline, starts a loopback demo, checks the legacy fund, earned synthetic veto, 15 comparisons and 12 original months, reruns the backend tests and exercises backup integrity and overwrite refusal. Only Apple Silicon macOS with CPython 3.15 has a bundled wheel set.
 
-## External checks
+### Backup regression found during extraction
 
-Actual Xendit sandbox requests, acceptance, settlement, fees, statement semantics, callbacks, reversal/return support and dashboard enforcement remain unexecuted. No private key, binding or approved callback endpoint was supplied. Security evidence is local developer assessment. Independent assessment, custody/legal confirmation, operational dispute routing and staffing remain outstanding. [Readiness register](docs/READINESS.md) · [ASVS matrix](docs/ASVS.md)
+The first extracted run passed startup and its 159 backend tests, then failed the verifier's foreign-key check on the simulation backup. The plaintext copy utility had removed sessions with foreign-key enforcement disabled. That left orphaned session proofs. The fix enables cascading deletion on the copy, checks references before returning success and verifies that the original remains signed in. All seven migration and copy checks passed with the additional regression. A separate authenticated demo copy retained six acceptances, zero session proofs and zero orphaned rows. The verifier now checks the quarantine marker and both session tables explicitly.
+
+## Scope and gaps
+
+**Provider sandbox** was not contacted. No test credentials or approved callback were provided for this task. The disconnected fixture is the source of all new provider execution results. The Xendit test configuration's delayed fee allowance prevents period payouts under the accepted zero-fee policy. No sandbox receipt, return, fee, availability, business entitlement or callback is claimed verified.
+
+**Live readiness** remains blocked. Public documentation was reviewed for the [custody questions](docs/CUSTODY.md) and [provider limits](docs/PROVIDER.md). No independent assessment, outside complaint arrangement, legal clearance, staffing coverage, live pilot or external load test occurred. This report records automated local checks and source review. A restored snapshot lacks later governance evidence. Period operations stay paused without an authoritative history.

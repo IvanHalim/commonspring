@@ -1,3 +1,13 @@
+# v0.4 review scope
+
+The new routes retain same-origin CSRF, body bounds, strict IDR schemas, member authorization and session proofs. A sensitive write revalidates the original proof after obtaining its SQLite lock. No OTP bypass is added for the demo. Evidence consists of synthetic text and alternative statements encrypted with the configured field key. Downloads check the current party or reviewer, including for direct object URLs. Member views omit named votes, source owners and token identities. Small groups can still infer participation. The shared explanation, case filings, reviewer decisions and procedural logs can include unencrypted text. Never enter real identity, bank or hardship material.
+
+An assigned reviewer can act only through the case procedure. Linked reviews and step-up checks restrict corrections. Human assessment is still required to evaluate urgency, compromised accounts, authenticity, category mistakes, household conflicts and independently controlled identities. Rewording an expense within its month and category cannot create new veto eligibility. Deliberately misclassifying periods or categories and multiple accounts remain risks. There is no external identity matching, automated content judgment, independent arbitration or off-host audit log.
+
+This is a developer review of local behavior. The existing v0.3 ASVS matrix has not been independently assessed or extended into a certification for v0.4. No credentialed provider trial or live security assessment took place. Protected restores quarantine period mutations. See [limits and recovery](MIGRATIONS.md).
+
+---
+
 # Security, privacy and assessment scope
 
 This is a developer self-assessment of a local application using synthetic data. The ASVS matrix identifies exact requirements, local evidence, open obligations and residual risk. [ASVS 5.0.0 matrix](ASVS.md) · [Independent assessor brief](ASSESSOR_BRIEF.md)

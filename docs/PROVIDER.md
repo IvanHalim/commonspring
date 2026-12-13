@@ -1,3 +1,11 @@
+# v0.4 test boundary · 14 December 2026
+
+The same isolated collection and payout command machinery is used for period instructions. Collection ownership is created only after positive external evidence. Receipt fees apply before the split. The current Xendit test configuration reserves delayed fees that a period has no authority to debit. The service refuses those period payouts. A future fee-bearing version needs explicit approval and a funded source. The disconnected test provider can exercise zero-fee transfers, lost acknowledgements, changed destinations, settled returns and unexpected fee shortfalls.
+
+The [public payout integration guide](https://docs.xendit.co/docs/integration-payouts) describes authentication, webhooks, channel coverage and payout creation. The [Indonesian terms](https://www.xendit.co/id/syarat-dan-ketentuan/) need case-specific contracting review. Neither public document verifies a Commonspring business entitlement, callback path, custody arrangement, price or actual provider result. No development key was used, no account was opened and no provider API received a request. The earlier pricing figures below are historical modeling inputs only. See [custody questions](CUSTODY.md).
+
+---
+
 # Provider selection and evidence · 11 December 2026
 
 Xendit provides Indonesian IDR collection and payout products, test credentials, transaction queries and cash-balance retrieval. v0.3 chooses a single-business, fixed-amount BCA Payment Link and domestic BCA Payout v2. The v2 endpoints below are published in the provider’s own SDK. Its newer integration guide also describes v3 payouts. Test-business entitlement to this specific version and rail awaits an actual credentialed run. [SDK](https://github.com/xendit/xendit-python) · [Current integration guide](https://docs.xendit.co/docs/integration-payouts)

@@ -1,7 +1,7 @@
 """v0.2 HTTP entry points. Domain methods own permissions and serialization."""
 import json
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from . import agreements
@@ -119,12 +119,16 @@ def add_routes(app, service, auth, sensitive):
         return item
 
     def step_handler(step, model):
-        def handle(case: str, data: model, user=Depends(auth)):
+        def handle(case: str, data: model, request: Request, user=Depends(auth)):
+            if step in ("hold", "release", "decide", "complete"):
+                with service.db.transaction() as conn:
+                    if service._case(conn, case)["link_kind"] in ("need", "term"):
+                        sensitive(request, user)
             return service.case_step(user["id"], case, step, data)
         return handle
 
     for step, model in (("acknowledge",Empty), ("statement",Statement), ("urgency",Urgency),
-                        ("challenge",Body), ("decide",Decision), ("complete",Body),
+                        ("hold",Body), ("release",Body), ("challenge",Body), ("decide",Decision), ("complete",Body),
                         ("appeal",Body), ("rule-conflict",ConflictRuling), ("escalate",Body), ("retry",Empty)):
         router.add_api_route("/cases/{case}/"+step, step_handler(step,model), methods=["POST"], name="case_"+step)
     app.include_router(router)
