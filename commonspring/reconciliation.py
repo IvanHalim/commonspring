@@ -1,6 +1,8 @@
 """Independent, restartable transaction-window comparison and discrepancy review."""
 import json
 import os
+from . import money
+from .db import require_current
 from .domain import DomainError, uid
 from .provider import Uncertain, canonical, digest, instant, reference, whole
 from .billing import Billing
@@ -115,6 +117,17 @@ class Reconciliation(Billing):
         assigned=c.execute("SELECT COALESCE(SUM(delta),0) FROM run_deltas WHERE run=?",(key,)).fetchone()[0]
         if local+assigned!=cash:
             self.pay.finding(c,None,"account cash difference",canonical({"local":local,"provider":cash}),key)
+        # Reconcile the ownership side as well as external cash. Encumbrances
+        # remain inside ownership until confirmation, so never add them here.
+        for period in c.execute("""SELECT DISTINCT x.term FROM movements m
+               JOIN term_intents x ON m.intent=x.intent WHERE m.occurred BETWEEN ? AND ?""",
+               (r["start"],r["end"])):
+            term=period[0]
+            owned=c.execute("SELECT COALESCE(SUM(balance),0) FROM ownership_totals WHERE term=?", (term,)).fetchone()[0]
+            posted=c.execute("""SELECT COALESCE(SUM(gross-fee),0) FROM movements m JOIN term_intents x
+               ON x.intent=m.intent WHERE x.term=?""",(term,)).fetchone()[0]
+            if owned!=posted or not money._solvent(c,term):
+                self.pay.finding(c,None,"unreconciled agreement ownership",digest([term,posted,owned]),key)
         count=c.execute("SELECT count(*) FROM findings WHERE severity='material' AND state!='resolved'").fetchone()[0]
         c.execute("UPDATE runs SET state=?,complete=1,cash=?,local_cash=? WHERE id=?",("review" if count else "matched",cash,local,key))
 
@@ -140,8 +153,10 @@ class Reconciliation(Billing):
 
     def correction_terms(self,c,i,signature):
         dest=self.pay._latest(c,i["circle_id"],i["owner"]) if i["kind"]=="payout" else None
-        policy=self.s.policy(c,i["circle_id"])["version"]
-        binding=digest([self.s.db.mode,self.s.db.account,signature,i["id"],i["request_id"],i["dest"],dest["id"] if dest else None,policy,"IDR"])
+        link=money.binding(c,i["id"])
+        policy=i["policy"] if link else self.s.policy(c,i["circle_id"])["version"]
+        target=[link["term"],link["transfer"]] if link else i["request_id"]
+        binding=digest([self.s.db.mode,self.s.db.account,signature,i["id"],target,i["dest"],dest["id"] if dest else None,policy,"IDR"])
         return dict(digest=binding,policy=policy,destination=dest["version"] if dest else None,request=i["request_id"])
 
     def correction(self,user,key,expected):
@@ -151,6 +166,11 @@ class Reconciliation(Billing):
                 raise DomainError("Linked correction not found.",404)
             i=c.execute("SELECT * FROM intents WHERE id=?",(f["intent"],)).fetchone()
             self.s._access(c,user,i["circle_id"],True)
+            link=money.binding(c,i["id"])
+            if link:
+                require_current(c)
+                if user not in money._stewards(self.s,c,money._term(c,link["term"]))-{i["owner"]}:
+                    raise DomainError("An independent steward of this agreement must review.",403)
             original_id,signature=json.loads(f["evidence"])
             shown=self.correction_terms(c,i,signature)
         if expected!=shown["digest"]:
@@ -168,6 +188,10 @@ class Reconciliation(Billing):
         with self.s.db.transaction(True) as c:
             i=c.execute("SELECT * FROM intents WHERE id=?",(i["id"],)).fetchone()
             eligible=self.s._stewards(c,i["circle_id"])-{i["owner"]}
+            link=money.binding(c,i["id"])
+            if link:
+                require_current(c)
+                eligible &= money._stewards(self.s,c,money._term(c,link["term"]))
             e=self.pay.evidence(c,i,obj)
             binding=self.correction_terms(c,i,signature)["digest"]
             if binding!=expected:

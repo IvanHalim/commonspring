@@ -1,3 +1,16 @@
+# Steward operations for circle agreements
+
+1. Keep the original fund and each dated period separate. Inspect the agreement identity, membership, financial split and reserve. Confirm that the applicant and each approver have the intended role. Invite additional stewards through the existing member ballot if needed.
+2. Under **Agreements → Requests**, review only synthetic statements. Check purpose, period, evidence or alternatives, reason for urgency and conflicts. Recuse when necessary. A verification approval alone gives no spending authority.
+3. Inspect the grant tally and blocking window separately from the minimum and personal sources. Never request a donor's other balances. If a review is blocked, tell the filer to follow the private case route. No timeout appoints an outside arbitrator.
+4. Before signing in **Funds and payments**, check the exact recipient, destination version, amount and source breakdown. Reject stale instructions. A payment held by an assigned reviewer cannot proceed. In simulation the second signature pays. The disconnected provider uses a durable worker. Keep submitted or uncertain sources reserved. No duplicate send after a lost acknowledgement.
+5. For settlement after departure or closure use the original period. No extra hardship evidence is required. Outstanding commitments, current destination review and independent signatures remain mandatory. Leave residual shared funds in the original period.
+6. For housekeeping run `.venv/bin/python scripts/worker.py --database data/demo-v04.sqlite3 --mode simulation --once` against the chosen synthetic database. Omit `--once` for repeated checks. Refresh pages after changes by other people. Review overdue unassigned cases, time-bound funding, orphaned approvals, statement differences and protected snapshot sizes.
+
+The existing operator instructions below describe the legacy adapter and its fee model. Period payouts require a zero-fee path and cannot run on the configured Xendit test allowance. A legacy operator resume does not unlock a restored period. Follow the [schema 4 quarantine](MIGRATIONS.md). Never run a provider job against a simulation file.
+
+---
+
 # Local operator guide
 
 ## Choose and bind an environment

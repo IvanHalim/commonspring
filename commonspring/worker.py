@@ -6,6 +6,9 @@ from .domain import DomainError
 def tick(s,pay,recon,limit=20):
     now=s.now()
     with s.db.transaction(True) as c:
+        if c.execute("SELECT restored FROM environment").fetchone()[0] is None:
+            from . import support
+            support.tick(c, now)
         c.execute("""DELETE FROM notifications WHERE id IN (SELECT id FROM notifications
                      WHERE (read_at IS NOT NULL AND created_at<?) OR created_at<? ORDER BY created_at LIMIT 200)""",
                   (now-30*86400,now-90*86400))

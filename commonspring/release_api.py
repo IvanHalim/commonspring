@@ -167,13 +167,18 @@ def add_release_routes(app,s,pay,recon,auth,sensitive,cookie):
             items=[dict(x) for x in c.execute("""SELECT id,kind,amount,state,created,request_id,digest,checkout,fee_cap,policy,
                 (SELECT version FROM destinations WHERE id=i.dest) AS destination_version,(SELECT suffix FROM destinations WHERE id=i.dest) AS suffix,
                 (SELECT count(*) FROM approvals WHERE intent=i.id) AS signatures FROM intents i WHERE circle_id=?
-                AND (owner=? OR (? AND kind='payout')) ORDER BY created DESC,rowid DESC LIMIT 25 OFFSET ?""",(circle,who,steward,(page-1)*25))]
+                AND NOT EXISTS(SELECT 1 FROM term_intents ti WHERE ti.intent=i.id) AND (owner=? OR (? AND kind='payout')) ORDER BY created DESC,rowid DESC LIMIT 25 OFFSET ?""",(circle,who,steward,(page-1)*25))]
             destinations=[dict(x) for x in c.execute("""SELECT d.id,d.owner,d.version,d.suffix,d.reviewer FROM destinations d WHERE d.circle_id=? AND
               (d.owner=? OR ?) AND d.version=(SELECT MAX(version) FROM destinations v WHERE v.circle_id=d.circle_id AND v.owner=d.owner) LIMIT 50""",(circle,who,steward))]
             corrections=[]
             if steward:
                 import json
-                for x in c.execute("SELECT id,evidence,intent FROM findings WHERE circle_id=? AND state!='resolved' AND kind='linked provider correction' LIMIT 30",(circle,)):
+                for x in c.execute("""SELECT id,evidence,intent FROM findings WHERE circle_id=?
+                       AND state!='resolved' AND kind='linked provider correction'
+                       AND (NOT EXISTS(SELECT 1 FROM term_intents ti WHERE ti.intent=findings.intent)
+                         OR EXISTS(SELECT 1 FROM term_intents ti JOIN participants p ON p.term=ti.term
+                            WHERE ti.intent=findings.intent AND p.user_id=? AND p.departed IS NULL))
+                       LIMIT 30""",(circle,who)):
                     ref,sig=json.loads(x["evidence"])
                     movement=c.execute("SELECT gross,fee FROM correction_details WHERE finding=?",(x["id"],)).fetchone()
                     if movement:

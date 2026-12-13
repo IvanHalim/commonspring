@@ -12,14 +12,15 @@ export function circleTools({state, api, esc, time, date, money, initials, headi
     `<label class="field">${esc(label)}<textarea name="${name}" minlength="${min}" maxlength="${max}" ${min ? 'required' : ''}>${esc(value)}</textarea></label>`;
   const check = (label, name, checked = false, required = false) =>
     `<label class="check-label"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''} ${required ? 'required' : ''}> ${esc(label)}</label>`;
-  const form = (kind, contents, submit, attrs = '') => `<form data-form="v2-${kind}" ${attrs}>${errorSlot}${contents}${actions(submit)}</form>`;
+  const form = (kind, contents, submit, attrs = '') => `<form autocomplete="off" data-form="v2-${kind}" ${attrs}>${errorSlot}${contents}${actions(submit)}</form>`;
   const idAttr = id => `data-id="${esc(id)}"`;
   const wrap = items => `<div class="tool-actions">${items.filter(Boolean).join('')}</div>`;
   const types = {offer:'Offer of help', help:'Nonfinancial help request', event:'Event', resource:'Resource', update:'General update', announcement:'Announcement', comment:'Comment'};
   const categories = {assistance:'Assistance procedure',transaction:'Transaction record',steward:'Steward conduct or conflict',conduct:'Community conduct',misuse:'Suspected financial misuse'};
   const remedies = {explanation:'Document an explanation',correction:'Track a linked ledger correction',reconsideration:'Request a fresh reconsideration vote',hide:'Hide reported content',restore:'Restore moderated content',suspend:'Suspend circle access',reinstate:'Reinstate access on appeal'};
+  const periodRemedies = {review_again:'Permit a fresh application after a procedural error',invalid_vote:'Correct a compromised ballot',invalid_veto:'Correct a proven invalid veto',invalid_award:'Correct an ineligible award'};
   const stages = {conflict:'Paused for independent conflict check',assigned:'Awaiting acknowledgement',reviewing:'In review',decided:'Decision recorded · remedy pending',closed:'Remedy completed',escalated:'Unresolved · independent review needed'};
-  const stepNames = {'rule-conflict':'Rule on conflict',acknowledge:'Acknowledge case',statement:'Add a statement',urgency:'Classify urgency',challenge:'Declare or challenge a conflict',decide:'Record outcome',complete:'Complete remedy',appeal:'Appeal decision',escalate:'Request independent fallback',retry:'Retry internal assignment'};
+  const stepNames = {hold:'Place a payment hold',release:'Release a payment hold','rule-conflict':'Rule on conflict',acknowledge:'Acknowledge case',statement:'Add a statement',urgency:'Classify urgency',challenge:'Declare or challenge a conflict',decide:'Record outcome',complete:'Complete remedy',appeal:'Appeal decision',escalate:'Request independent fallback',retry:'Retry internal assignment'};
   const profileFields = {introduction:'Introduction',interests:'Interests',skills:'Skills',offers:'Help offered'};
 
   function agreement(doc) {
@@ -41,8 +42,8 @@ export function circleTools({state, api, esc, time, date, money, initials, headi
     const setup = note(g.eligible+' accepting stewards. Steward appointments, replacements and removals require a noticed member ballot.')+link('Open governance','governance');
     const review = `<p>Ordinary members can volunteer for case review. The app assigns a reviewer outside the parties and known conflicts. Reviewers acknowledge cases, hear statements and give reasons. Stewards manage invitations, reservations and two-account fund actions.</p>${!steward ? button(c.reviewer ? 'Leave reviewer pool' : 'Volunteer for review','v2-volunteer') : ''}`;
     return heading('Our circle, our agreement.',c.description,steward ? button('Invite a member','invite') : '') +
-      wrap([link('Community feed','feed'),link('Fund ledger','ledger'),link('Private cases','cases'),link('Edit my profile','profile')])+
-      `<div class="two-col mt-24"><div class="stack">${panel('Member agreement',rules)}${panel('Stewards and reviewers',review+setup)}${panel('Announcements',c.announcements.length ? c.announcements.map(p => `<p class="post-text">${esc(p.body)}</p>${link('Open announcement','post/'+p.id)}`).join('') : note('No announcements yet.'))}</div><div class="stack">${panel('Member directory',directory)}${panel('Circle history','<div class="audit-list">'+c.audit.map(a=>`<div class="audit-line">${esc(a.event.replaceAll('.',' '))}<small>${time(a.created_at)}</small></div>`).join('')+'</div>')}${panel('Membership',note('Leaving withdraws your open requests and releases reservations. Your own agreements and case channel remain available.')+wrap([button('Leave this circle','leave'),steward && button('Send contribution reminder','reminders')]))}</div></div>`;
+      wrap([link('Circle agreements','terms'),link('Community feed','feed'),link('Fund ledger','ledger'),link('Private cases','cases'),link('Edit my profile','profile')])+
+      `<div class="two-col mt-24"><div class="stack">${panel('Member agreement',rules)}${panel('Stewards and reviewers',review+setup)}${panel('Announcements',c.announcements.length ? c.announcements.map(p => `<p class="post-text">${esc(p.body)}</p>${link('Open announcement','post/'+p.id)}`).join('') : note('No announcements yet.'))}</div><div class="stack">${panel('Member directory',directory)}${panel('Circle history','<div class="audit-list">'+c.audit.map(a=>`<div class="audit-line">${esc(a.event.replaceAll('.',' '))}<small>${time(a.created_at)}</small></div>`).join('')+'</div>')}${panel('Membership',note('Leaving closes open requests. Paid donations remain shared. Finalized payments keep their protections. Access your own agreements, personal settlement and private disputes through Cases.')+wrap([button('Leave this circle','leave'),steward && button('Send contribution reminder','reminders')]))}</div></div>`;
   }
 
   function profilePage(p) {
@@ -83,27 +84,33 @@ export function circleTools({state, api, esc, time, date, money, initials, headi
     }).join(''));
   }
   function caseList(result,channels) {
-    return heading('Private cases','File a concern, follow your own cases, or respond as an assigned reviewer.')+
-      panel('Your case channels',channels.map(c=>`<div class="channel"><strong>${esc(c.name)}</strong>${!c.active?' · Former or restricted membership':''} ${button('Open a private case','v2-file',`data-circle="${esc(c.id)}"`)}${!c.active?agreementLinks(c):''}</div>`).join('')||note('A case channel is available once you have belonged to a circle.'))+
+    return heading('Private cases','File or appeal a concern without a veto. For a dispute about a specific period, open that agreement or request first.')+
+      panel('Your case channels',channels.map(c=>`<div class="channel"><strong>${esc(c.name)}</strong>${!c.active?' · Former or restricted membership':''} ${button('Open a private case','v2-file',`data-circle="${esc(c.id)}"`)}${link('Agreements and settlement','terms/list/'+c.id)}${!c.active?agreementLinks(c):''}</div>`).join('')||note('A case channel is available once you have belonged to a circle.'))+
       panel('Cases you can access',result.items.map(r=>`<div class="member-row"><div><strong>${esc(categories[r.category])}</strong><p>${esc(stages[r.stage])} · ${r.round===2?'Appeal':'Initial review'} · ${esc(r.urgency)}${r.overdue?' · Target overdue':''}</p></div>${link('View case','case/'+r.id)}</div>`).join('')||note('You have no cases or review assignments.'))+pager(result,'cases');
   }
   function casePage(r) {
     const reviewer=r.role==='review', active=['assigned','reviewing','decided'].includes(r.stage);
-    const step = k=>button(stepNames[k],'v2-step',`data-step="${k}" ${idAttr(r.id)}`);
+    const step = k=>button(stepNames[k],'v2-step',`data-step="${k}" data-kind="${esc(r.link_kind)}" ${idAttr(r.id)}`);
     if(r.role==='conflict_check') {
       return link('All private cases','cases')+heading('Independent conflict check','Decide whether the assigned reviewer may continue.')+
         panel('Challenge concerning '+r.challenged_name,'<p class="post-text">'+esc(r.challenge_reason)+'</p>'+
           wrap([step('rule-conflict'),button('Recuse from conflict check','v2-step',`data-step="challenge" ${idAttr(r.id)}`)]));
     }
-    const controls=wrap([r.stage!=='closed' && step('statement'), reviewer && r.stage==='assigned' && step('acknowledge'),
+    const linked = ['need','term'].includes(r.link_kind);
+    const hold = reviewer && r.link_kind==='need' && ['reviewing','decided'].includes(r.stage);
+    const policy = linked ? note('Check the accepted procedure and evidence. Disagreement cannot overturn an eligible veto. Filing alone does not pause deadlines. An unresolved safety hold can still block payment.')+
+      (r.procedure?'<p class="post-text">'+esc(r.procedure)+'</p>':'')+
+      (reviewer ? wrap([button('Verify my authenticator','period-auth'),link('Account security','security'),
+        active&&r.link_kind==='need'&&!r.conflict_pending&&button('Read private evidence','period-evidence',idAttr(r.link_id))])+note('Outcomes, corrections and holds require fresh authenticator verification.'):'') : '';
+    const controls=wrap([hold && step('hold'),hold && step('release'),r.stage!=='closed' && step('statement'), reviewer && r.stage==='assigned' && step('acknowledge'),
       reviewer && ['assigned','reviewing'].includes(r.stage) && step('urgency'), reviewer && r.stage==='reviewing' && step('decide'),
       reviewer && r.stage==='decided' && step('complete'),((active && !r.conflict_pending) || (reviewer && r.conflict_pending)) && step('challenge'),
       !reviewer && r.round===1 && ['closed','decided'].includes(r.stage) && step('appeal'),
       !reviewer && r.stage==='escalated' && step('retry'),r.role!=='review' && step('escalate')]);
     return link('All private cases','cases')+heading(categories[r.category],(r.round===2?'Appeal · ':'Initial review · ')+stages[r.stage])+
       `<div class="two-col"><div class="stack">${panel('Allegation shared with the parties',`<p class="post-text">${esc(r.allegation)}</p>${r.respondent_name?note('Respondent · '+r.respondent_name):''}`)}${r.role!=='respondent'?panel('Confidential submission',
-        Object.entries({filer_name:'Filed by',concern:'Private concern',requested:'Requested remedy',evidence:'Supporting evidence',link_id:'Linked '+r.link_kind+' reference'}).filter(([k])=>r[k]).map(([k,l])=>`<h3>${esc(l)}</h3><p class="post-text">${esc(r[k])}</p>`).join('')):''}
-      ${panel('Case timeline',r.timeline.map(e=>`<article class="case-event"><strong>${esc(e.event.replaceAll('_',' '))}</strong><small>${time(e.created_at)} · round ${e.round} · ${esc(e.author_role)} · ${e.audience==='shared'?'shared with parties':'confidential'}</small><p class="post-text">${esc(e.body)}</p></article>`).join(''))}</div><div class="stack">${panel('Review and response',`<p>${r.reviewer_name?'Assigned to '+esc(r.reviewer_name):'No assigned independent reviewer'}</p><p>${esc(r.urgency)} · target ${time(r.due_at)}${r.overdue?' · Overdue':''}</p>${note('Operational response target. Participants must check the app.')}${r.remedy?note('Remedy · '+remedies[r.remedy]):''}${controls}<a href="/api/cases/${esc(r.id)}?download=true" download>Download my case view</a>`)}${panel('Independent fallback',note(r.fallback)+(['filer','review'].includes(r.role)?link('Private escalation record','external/'+r.id):''))}</div></div>`;
+        Object.entries({filer_name:'Filed by',concern:'Private concern',requested:'Requested remedy',evidence:'Supporting evidence'}).filter(([k])=>r[k]).map(([k,l])=>`<h3>${esc(l)}</h3><p class="post-text">${esc(r[k])}</p>`).join('')):''}
+      ${panel('Case timeline',r.timeline.map(e=>`<article class="case-event"><strong>${esc(e.event.replaceAll('_',' '))}</strong><small>${time(e.created_at)} · round ${e.round} · ${esc(e.author_role)} · ${e.audience==='shared'?'shared with parties':'confidential'}</small><p class="post-text">${esc(e.body)}</p></article>`).join(''))}</div><div class="stack">${panel('Review and response',`<p>${r.reviewer_name?'Assigned to '+esc(r.reviewer_name):'No assigned independent reviewer'}</p><p>${esc(r.urgency)} · target ${time(r.due_at)}${r.overdue?' · Overdue':''}</p>${note('Operational response target. Participants must check the app.')}${r.remedy?note('Remedy · '+(periodRemedies[r.remedy]||remedies[r.remedy])):''}${policy}${controls}<a href="/api/cases/${esc(r.id)}?download=true" download>Download my case view</a>`)}${panel('Independent fallback',note(r.fallback)+(['filer','review'].includes(r.role)?link('Private escalation record','external/'+r.id):''))}</div></div>`;
   }
   async function view(hash,sequenceIsCurrent,shell) {
     const [page,id,number] = hash.split('/');
@@ -120,17 +127,20 @@ export function circleTools({state, api, esc, time, date, money, initials, headi
   }
 
   async function fileModal(circle, kind, record) {
+    const linked = kind==='need'||kind==='term';
     const c=state.circles.find(ch=>ch.id===circle);
     const members=c?(c.id===state.circleId?state.circle:await api('/circles/'+encodeURIComponent(circle))).members:[];
     const respondent=members.length?select('Respondent (optional)','respondent',[['','None specified'],...members.filter(m=>m.id!==state.user.id).map(m=>[m.id,m.name])]):
        '<label class="field">Circle case contact reference (optional)<input name="contact_reference" maxlength="32"></label>'+note('Use a previously shared reference to address a person, or describe the role in the allegation.');
     showModal('Open a private case',form('file',
-      select('Type of concern','category',Object.entries(categories))+respondent+
+      (linked ? note('This dispute links directly to the selected '+(kind==='term'?'circle agreement':'request')+'. Report a rule error, urgent exception, new evidence or a compromised action. For your own compromised ballot or veto, select suspected financial misuse and leave the respondent blank.'):'')+
+      select('Type of concern','category',Object.entries(categories).filter(([k])=>!linked||['assistance','misuse'].includes(k)))+respondent+
       area('Allegation to share with the respondent','allegation','',10,1200)+note('Describe what the person needs to answer. Keep names of other parties and sensitive evidence in the confidential fields.')+
-      area('Confidential concern','concern','',0)+area('Requested remedy (confidential)','requested','',5,1000)+
-      area('Supporting statements or evidence (confidential)','evidence','',0)+select('Urgency','urgency',[['standard','Standard · 72 hours'],['urgent','Urgent · 24 hours']])+
-      select('Linked record type','link_kind',[['','None'],['request','Assistance request'],['transaction','Ledger transaction'],['post','Feed post'],['comment','Feed comment'],['discussion','Assistance discussion comment']])+
-      `<label class="field">Record reference<input name="link_id" maxlength="64" value="${esc(record||'')}"></label>`+
+      area('Confidential concern','concern','',linked?10:0)+area('Requested remedy (confidential)','requested','',5,1000)+
+      area('Supporting statements or evidence (confidential)','evidence','',linked?10:0)+select('Urgency','urgency',linked?[['standard','Target · two working days'],['urgent','Target · four hours']]:[['standard','Standard · 72 hours'],['urgent','Urgent · 24 hours']])+
+      (linked?'<input type="hidden" name="link_kind" value="'+esc(kind)+'"><input type="hidden" name="link_id" value="'+esc(record)+'">':
+      select('Linked record type','link_kind',[['','None'],['request','Assistance request'],['transaction','Ledger transaction'],['post','Feed post'],['comment','Feed comment'],['discussion','Assistance discussion comment'],['proposal','Governance proposal']])+
+      `<label class="field">Record reference<input name="link_id" maxlength="64" value="${esc(record||'')}"></label>`)+
       note('For a reported post or comment, its author is the responding party by default. Suspected financial misuse always receives urgent classification. No money moves when a case is filed.'),
       'File private case',`data-circle="${esc(circle)}"`));
     modal.querySelector('[name="link_kind"]').value=kind||'';
@@ -138,7 +148,7 @@ export function circleTools({state, api, esc, time, date, money, initials, headi
       const who=modal.querySelector('[name="respondent"]');
       if(who) who.disabled=true;
     }
-    if(kind) modal.querySelector('[name="category"]').value=({request:'assistance',transaction:'transaction',post:'conduct',comment:'conduct',discussion:'conduct'})[kind];
+    if(kind) modal.querySelector('[name="category"]').value=({need:'assistance',term:'assistance',proposal:'assistance',request:'assistance',transaction:'transaction',post:'conduct',comment:'conduct',discussion:'conduct'})[kind];
   }
 
   async function click(action,b) {
@@ -168,7 +178,13 @@ export function circleTools({state, api, esc, time, date, money, initials, headi
         let fields='';
         if(step==='rule-conflict') fields=select('Conflict ruling','uphold',[['yes','Uphold and reassign'],['no','Dismiss and resume review']])+area('Ruling shared with parties','body','',10);
         else if(step==='urgency') fields=select('Response target','urgency',[['standard','Standard'],['urgent','Urgent']]);
-        else if(step==='decide') fields=select('Remedy to track','remedy',Object.entries(remedies))+area('Reasoned outcome shared with parties','body','',10);
+        else if(step==='decide') {
+          const fixes=kind==='need'?['review_again','invalid_vote','invalid_veto']:kind==='term'?['invalid_award']:[];
+          const choices=fixes.length?[['explanation',remedies.explanation],...fixes.map(k=>[k,periodRemedies[k]])]:Object.entries(remedies);
+          fields=(fixes.length?note('Record the rule, evidence considered and reason. Correct a ballot or veto only for the holder’s own misuse report, or a veto based on a proven invalid award. Never reconsider the merits of a valid veto.'):'')+
+            select('Remedy to track','remedy',choices)+area('Reasoned outcome shared with parties','body','',10);
+        }
+        else if(['hold','release'].includes(step)) fields=area('Reason for this payment decision','body','',10)+note('This action is limited to the linked request and cannot extend any veto period.');
         else {
           const labels={appeal:'Confidential grounds for appeal',challenge:'Confidential conflict reason',escalate:'Confidential reason for escalation',complete:'Completion record shared with parties',statement:'Statement'};
           fields=area(labels[step],'body');

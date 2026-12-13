@@ -1,3 +1,25 @@
+# Authorization matrix for accepted periods
+
+All roles are scoped to the agreement and its circle. A member may hold more than one role. Every action still checks conflicts, current authority and state. A fresh authenticator proof lasts five minutes. The app checks it again inside sensitive writes.
+
+| Role | Shared | Personal | Hybrid |
+| --- | --- | --- | --- |
+| Active circle member | Review, accept, invite through existing charter rules and use one ordinary governance vote | Same | Same |
+| Participating owner | Contribute a non-refundable gift | Deposit and reserve own available funds. Approve own use or voluntary gift with step-up | Same for the personal share only |
+| Requester | Provide a summary and private evidence, seek grant, never vote on own request | Choose own amount including zero and minimum. Only the owner can use their balance | Authorize own share separately from the grant. Accept partial support in advance |
+| Donor | No individually retained balance | Choose a pledge or zero. Change it up to applicant finalization | Same personal permission. No access to other donors' balances |
+| Eligible voter | One revisable, private ballot on the exact proposal | No spending ballot | Vote on grant only |
+| Committed holder | With step-up, exercise within the provisional window after a valid no | No blocking power | Same, limited to shared grant |
+| Evidence verifier | Participating steward other than applicant reviews synthetic statements and urgency with step-up, or recuses | Same, including private withdrawals | Same |
+| Payment steward | Two eligible current stewards other than the beneficiary bind and authorize the same order with step-up | Same. No authority to create another person's pledge | Same. Both check the combined amount and destination |
+| Independent case reviewer | Enrolled ordinary volunteer, assigned without applicant, parties, recorded participants or conflicted voters. Step-up for linked decisions, holds and corrections | Same | Same |
+| Former or suspended | No voting, vetoes or general evidence. Keep own cases and records. No refund | Original owner retains personal attribution. Exit or term end permits settlement without a support story | Same, limited to personal funds |
+| Operator | Reconcile, review provider findings and pause. No award mint, grant override or authority to spend by operator status | Same | Same |
+
+Base circle membership alone confers no period balance. Late acceptance never adds to an existing voter snapshot. A donor and payment steward may overlap if not the beneficiary. Case assignment excludes recorded sources, signers, applicant, evidence actors and voters. Assigned reviewers must stay independent and recuse if an unrecorded conflict exists. The app cannot establish whether two accounts are controlled by the same person. A former or suspended party can read their own evidence and continue a private review. A suspension alone does not release money or tokens.
+
+---
+
 # Permission matrix
 
 All application views require a signed-in account except the sign-in/registration surface, static assets, API schema, health and synthetic demo metadata. A provider callback uses its own server credential. A valid invitation grants preview of that circle’s terms. Operational circle pages require active membership.

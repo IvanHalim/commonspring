@@ -164,7 +164,7 @@ class CaseFile(Model):
     respondent: str = Field(default="", max_length=64)
     contact_reference: str = Field(default="", max_length=32)
     urgency: Literal["standard", "urgent"] = "standard"
-    link_kind: Literal["", "request", "transaction", "post", "comment", "discussion", "proposal"] = ""
+    link_kind: Literal["", "request", "transaction", "post", "comment", "discussion", "proposal", "need", "term"] = ""
     link_id: str = Field(default="", max_length=64)
 
 
@@ -177,7 +177,7 @@ class Urgency(Model):
 
 
 class Decision(Body):
-    remedy: Literal["explanation", "correction", "reconsideration", "hide", "restore", "suspend", "reinstate"]
+    remedy: Literal["explanation", "correction", "reconsideration", "hide", "restore", "suspend", "reinstate", "review_again", "invalid_vote", "invalid_veto", "invalid_award"]
 
 
 class Empty(Model):
@@ -186,3 +186,7 @@ class Empty(Model):
 
 class ConflictRuling(Body):
     uphold: bool = Field(strict=True)
+
+
+class Scenario(Model):
+    seed: int = Field(default=42, strict=True, ge=0, le=1_000_000)
