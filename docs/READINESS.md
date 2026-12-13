@@ -1,3 +1,11 @@
+# v0.4 scope
+
+Local simulation and a disconnected provider fixture exercise versioned support. No provider sandbox observations were obtained. Do not enable real activity. [Custody and ownership questions](CUSTODY.md) · [Fee and adapter limitations](PROVIDER.md) · [Recovery boundary](MIGRATIONS.md) · [Costs and review workload](COST_AND_SCALING.md)
+
+Revisit security assessment coverage for the new ownership journal, agreement acceptance, corrections, case access and veto capacity. Independent review, legal and custody arrangements, enforceable payment authority, external dispute coverage, backup capacity and human response coverage remain open. The older register below still applies to the original charter.
+
+---
+
 # Commonspring v0.3 readiness · 11 December 2026
 
 **Software.** Offline simulation, a test-only Xendit adapter, a disconnected transport, persistent payments and reconciliation, MFA, governance ballots, private adjustments, appeals, UTC participation and protected restoration are executable. Local checks and measured capacity are in the verification and scaling reports. Unsupported provider statement shapes remain quarantined. A pre-restore payment with no conclusive provider outcome remains held for investigation. [Verification](../VERIFICATION.md) · [Costs and limits](COST_AND_SCALING.md)

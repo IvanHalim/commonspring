@@ -29,6 +29,8 @@ class Billing:
                     raise DomainError("This debit already has a different allocation.",409)
                 return {"digest":binding}
             for key,a in rows:
+                if c.execute("SELECT 1 FROM term_intents WHERE intent=?", (key,)).fetchone():
+                    raise DomainError("This agreement has no authorization for an aggregate fee. Investigate the debit.",409)
                 if not c.execute("SELECT 1 FROM movements WHERE intent=? AND parent IS NULL",(key,)).fetchone():
                     raise DomainError("Every billing line must identify a settled originating payment.",409)
             c.execute("INSERT INTO fee_batches VALUES(?,?,?,?,?,'pending',?)",(data.external_id,data.report,binding,total,batch["occurred"],user))

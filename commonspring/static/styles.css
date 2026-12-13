@@ -40,3 +40,82 @@ details{margin:.8rem 0}summary{cursor:pointer;font-weight:650;padding:.3rem 0}
 .v3-secret {overflow-wrap:anywhere;white-space:pre-wrap;display:block;padding:1rem}
 .sidebar {overflow-y:auto}
 @media(max-width:800px){.nav{overflow-x:auto}.v3-grid>*{min-width:0}}
+
+/* Circle agreements. Small screens use one navigable row and stacked money fields. */
+.period-prompt,.period-entry,.period-nav,.period-actions {
+  display:flex; flex-wrap:wrap; align-items:center; gap:12px;
+}
+.period-prompt {
+  margin-bottom:24px; border:1px solid #cedac0; background:#eef2e6;
+  padding:15px 18px; border-radius:12px; font-size:13px; color:#3a5746;
+}
+.period-prompt>div,.period-entry>div {flex:1 1 230px}
+.period-view {--muted:#516359; overflow-wrap:anywhere; font-size:14px}
+.period-view>*+*,.period-view .panel>h2+* {margin-top:16px}
+.period-view .page-heading {margin-bottom:20px}
+.period-view .page-heading .eyebrow {color:#4d6655}
+.period-view .pill {font-size:12px; text-transform:capitalize; color:var(--forest); white-space:normal}
+.period-view h1:focus {outline:none}
+.period-view .btn {white-space:normal; min-height:42px}
+.period-nav {border-bottom:1px solid #d6dfcf; gap:3px 10px; margin-bottom:20px}
+.period-nav a {text-decoration:none; padding:10px; border-bottom:3px solid transparent; font-weight:600}
+.period-nav a[aria-current] {border-color:var(--forest); background:#e7ecdf}
+.period-nav a:hover {background:var(--soft)}
+.period-grid,.period-comparison {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); gap:16px; align-items:start;
+}
+.period-comparison {grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch}
+.period-comparison article {background:var(--soft); border-radius:14px; padding:20px; font-size:13px}
+.period-comparison h3 {margin:12px 0 6px}
+.period-comparison .icon {color:var(--forest); width:24px; height:24px}
+.period-actions {margin:12px 0; gap:10px}
+.period-actions:empty {display:none}
+.period-actions > form {min-width:0; max-width:100%}
+.period-entry {padding:14px 0}
+.period-entry+.period-entry {border-top:1px solid var(--line)}
+.period-record {border-top:1px solid var(--line); padding:15px 0 0; margin-top:15px}
+.period-note {margin:8px 0; color:#516359; font-size:13px; line-height:1.6}
+.period-callout,.period-view output {background:var(--soft); color:#294d37; padding:12px; font-size:13px; display:block; margin:12px 0; border-radius:8px}
+.period-view output:empty {display:none}
+.period-summary {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap:13px; padding:0; margin:16px 0}
+.period-summary dt {font-size:12px; color:var(--muted)}
+.period-summary dd {margin:1px 0 0; font-weight:600; font-variant-numeric:tabular-nums; font-size:15px}
+.period-view .charter-list {font-size:14px; color:#354b40; max-width:78ch}
+.period-view label,.period-view input:not([type=checkbox]),.period-view select,.period-view textarea {font-size:14px}
+.period-view .check-label {color:#3b5644; max-width:68ch; font-size:13px}
+.period-view .field {min-width:0; margin:12px 0}
+.period-view form {max-width:46rem}
+.period-view fieldset {border:0; padding:0; margin:0; min-width:0}
+.period-view legend {font-size:16px; font-weight:650; margin-top:14px; padding:0}
+.period-view summary {color:var(--forest); min-height:38px}
+.period-view .form-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); align-items:end}
+.period-view .field-error {margin:10px 0}
+.period-view .inline-link {font-size:13px}
+#period-results .panel {margin-top:16px}
+#period-results .period-record {font-size:13px}
+#period-results .period-record h3 {font-size:15px}
+#period-results progress {display:block; width:100%; margin:9px 0; accent-color:var(--forest)}
+#period-results ol {padding-inline-start:20px}
+#period-results li {margin-block:7px}
+@media(max-width:780px){
+  .period-comparison {grid-template-columns:1fr; gap:10px}
+  .period-comparison h3 {display:inline; margin-left:10px}
+  .period-comparison p {margin-top:8px}
+}
+@media(max-width:600px){
+  .sidebar {height:71px; overflow:hidden; padding:4px}
+  .nav {display:flex; justify-content:flex-start; overflow-x:auto; scrollbar-width:thin; flex-shrink:0}
+  .nav a {flex:0 0 auto; min-width:62px; padding:8px; font-size:11px; white-space:nowrap}
+  .app-body {margin-bottom:76px}
+  .content {padding-inline:14px}
+  .period-view .panel-pad {padding:17px}
+  .period-view .page-actions {justify-content:flex-start; flex-wrap:wrap}
+  .period-nav {gap:0 3px}
+  .period-nav a {padding:8px; font-size:13px}
+  .period-view input:not([type=checkbox]),.period-view select,.period-view textarea {font-size:16px}
+  .period-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .period-prompt {padding:14px; gap:10px}
+  .period-prompt>div {flex-basis:180px}
+  .period-prompt .btn {width:100%}
+  html {scroll-padding-bottom:86px}
+}

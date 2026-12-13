@@ -57,7 +57,7 @@ def check_startup(root, temp):
             deadline = time.monotonic()+240
             while time.monotonic()<deadline and server.poll() is None:
                 try:
-                    if json.loads(get("/api/health")) == {"status":"ok","version":"0.3.0","money_mode":"simulation"}:
+                    if json.loads(get("/api/health")) == {"status":"ok","version":"0.4.0","money_mode":"simulation"}:
                         break
                 except (OSError,URLError):
                     time.sleep(.25)
@@ -70,6 +70,10 @@ def check_startup(root, temp):
             assert detail["funds"]["available"]==2450000 and detail["funds"]["reconciled"]
             assert len(detail["members"])==6 and detail["accepted_current"]
             assert len(json.loads(get("/api/simulate",{},who["csrf_token"]))["rows"])==12
+            assert len(json.loads(get("/api/simulate/terms",{},who["csrf_token"]))["items"])==15
+            terms=json.loads(get("/api/circles/"+circle+"/terms"))
+            assert terms["holding"]=="available" and terms["terms"][0]["synthetic"]
+            assert terms["terms"][0]["state"]=="ended"
             print("Extracted bootstrap served the UI, authenticated demo, reconciled fund and simulator.",flush=True)
         finally:
             if server.poll() is None:
@@ -110,6 +114,8 @@ def verify(path):
         with sqlite3.connect(dest) as conn:
             assert conn.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
             assert conn.execute("PRAGMA foreign_key_check").fetchall()==[]
+            assert conn.execute("SELECT restored FROM environment").fetchone()[0] is not None
+            assert not conn.execute("SELECT 1 FROM sessions UNION ALL SELECT 1 FROM session_proof").fetchone()
             assert conn.execute("SELECT SUM(amount) FROM ledger").fetchone()[0]==4400000
         checksum=hashlib.sha256(dest.read_bytes()).digest()
         retry=run("scripts/backup.py",str(dest),capture_output=True,text=True)

@@ -1,3 +1,15 @@
+# v0.4 ownership and custody review · 14 December 2026
+
+**No live custody or payment authority.** Personal and hybrid attribution is an internal test ledger. There is no evidence that individual balances are safeguarded, segregated or recoverable. A record of acceptance does not establish enforceability.
+
+Bank Indonesia's [PBI 10/2025](https://www.bi.go.id/id/publikasi/peraturan/Pages/PBI_102025.aspx) and [PADG 32/2025](https://www.bi.go.id/id/publikasi/peraturan/pages/padg_322025.aspx) address payment activities including account administration and access to sources of funds. Have qualified Indonesian counsel and a proposed licensed partner map the actual entity, flow and member rights to the applicable framework before any real operation. No classification or license determination was made here.
+
+The [Indonesian provider terms](https://www.xendit.co/id/syarat-dan-ketentuan/) and [payout integration guide](https://docs.xendit.co/docs/integration-payouts) were reviewed as public documents. The guide describes an API integration. No written confirmation was obtained for pooling unrelated people's funds, long holding periods, voluntary transfers to other members or exit claims. Obtain explicit authorization for each arrangement and exact fee/refund allocation before considering it. Identify the account holder, beneficial interests, bank and payment roles, insolvency treatment, settlement timelines, complaint handling and independently enforced approvals. A test merchant balance cannot answer those questions.
+
+The shared-only comparison below is historical. See [period accounting](MONEY.md) for the new split, withdrawal and gift flows.
+
+---
+
 # Custody decision record · Indonesia, IDR · 11 December 2026
 
 **Decision.** Build and measure single-business Xendit test integration. Defer any selection of a live account holder, custodian or licensed intermediary until qualified Indonesian counsel, the proposed entity and the provider have confirmed the arrangement in writing. No agreement or external appointment has been made for this project.

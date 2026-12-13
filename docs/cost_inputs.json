@@ -62,7 +62,24 @@
     "incident_monthly_probability": 0.03,
     "incident_idr": 5000000,
     "external_fraction": 0.15,
-    "external_case_idr": 700000
+    "external_case_idr": 700000,
+    "agreement_fraction": 1,
+    "personal_share": 0.25,
+    "hybrid_share": 0.35,
+    "veto_opt_in": 0.4,
+    "holder_fraction": 0.2,
+    "term_months": 12,
+    "applications_per_payout": 1.5,
+    "donors_per_gift_case": 3,
+    "evidence_per_case": 1.4,
+    "bytes_per_evidence": 1600,
+    "verifier_minutes": 6,
+    "dispute_fraction": 0.03,
+    "appeal_fraction": 0.15,
+    "review_minutes": 50,
+    "reviewer_hour_idr": 50000,
+    "urgent_fraction": 0.08,
+    "urgent_minutes": 10
   },
   "scenarios": {
     "low": {

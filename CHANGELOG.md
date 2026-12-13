@@ -1,3 +1,11 @@
+# 0.4.0 · 14 December 2026
+
+- Added separate, versioned financial periods with explicit final acceptance, roster changes, late admission, renewal and voluntary commitment of earned vetoes.
+- Added personal ownership, hybrid splits, gift reservations, signed payment orders, exit settlement and source-aware test-provider reconciliation. Existing shared money remains in the original account.
+- Added encrypted statement evidence, independent verification, a rolling cap, cooldowns, scoped review holds, procedural corrections and genuine blocking vetoes on shared grants.
+- Added a fresh synthetic completed period, 15 seeded comparisons, cost projections, local concurrency measurements, migration and restore tests, and desktop and narrow-screen workflows.
+- Kept live payments disabled. Existing provider fees prevent the new zero-fee payout path on the configured Xendit test adapter.
+
 # Changelog
 
 ## 0.3.0 · 11 December 2026

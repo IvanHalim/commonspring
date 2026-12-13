@@ -49,7 +49,7 @@ def restore(source,destination,key,now=None):
             check(c)
             c.execute("PRAGMA foreign_keys=ON")
             c.execute("PRAGMA journal_mode=DELETE")
-            if c.execute("PRAGMA user_version").fetchone()[0]!=3:
+            if c.execute("PRAGMA user_version").fetchone()[0] not in (3,4):
                 raise ValueError("Upgrade a separate historical simulation copy before using protected restore.")
             c.execute("UPDATE environment SET restored=?,cleared=NULL",(now,))
             c.execute("""INSERT OR IGNORE INTO restore_requests SELECT id FROM requests WHERE status IN ('voting','approved','unfunded')""")

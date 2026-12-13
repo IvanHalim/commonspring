@@ -1,3 +1,29 @@
+# Commonspring v0.4 rules
+
+The following period rules govern only agreements finalized from the Agreements workspace. The v0.3 rules below continue to describe the separate founding charter. [Defaults and decisions](PRODUCT_DECISIONS_V0_4.md) · [Agreement text and examples](TERMS.md) · [Ownership and cash](MONEY.md)
+
+## Agreement period
+
+A steward chooses the arrangement, dates and bounded numerical settings. Finalize after the membership and optional exclusive veto holds are resolved. Everyone accepts a single digest containing the roster, rules and committed identities. The public view gives counts. A changed commitment or roster requires a new version with new acceptance. Unanimous acceptance enables activation. Material amendments and renewals start separate periods. A later member accepts the current agreement without changing existing rosters or veto capacity. An optional absolute veto affects only a shared grant. A member must have completed the qualifying calendar year and consented to the exclusive reservation before activation. The original charter and scoring rules cannot create a token.
+
+## Support and payment
+
+A need groups proposals by applicant, category, expense month and term. A superseding application links to the prior submitted one. A self-only withdrawal has its own private route and avoids ordinary submission limits. The public summary is separate from encrypted statements. A participating steward other than the applicant verifies the explanation, evidence and any urgent exception. They must recuse for a conflict. Asking for clarification permits new private evidence. It triggers no fresh ballot. A denial is reviewable. Member summaries appear after verification.
+
+A shared grant freezes the non-applicant electorate at submission. Verification starts the clock. One ballot can be revised before close. All ballots or deadline permit closure. Abstaining counts for quorum. Zero decisive votes cannot pass. A vote below the accepted decisive threshold produces rejection and an in-app outcome notice. The default 14-day wait starts with that recorded communication. An invalidated rejection loses its cooldown. A different month is a separate expense. A verified urgent exception may bypass the optional rolling cap. Neither an exception nor a new identifier overrides a veto. An ordinary submission on the exact 30-day boundary drops out of the count.
+
+The server reserves approved shared funds before opening any veto window. A member with a frozen, eligible commitment and a current no ballot must give a reason and use step-up authentication to block the exact grant. A winning exercise consumes the right. Other attempts cannot consume another one. An account's later earnings cannot be introduced. Delivery requires sufficient independently authorized sources and an accepted minimum. If a veto or other lost decision puts that minimum beyond the remaining permitted components, release all unsubmitted reservations. Otherwise retain just the independent sources. Gift and self funding never receive a discretionary vote.
+
+## Reviews and ending
+
+The existing private case channel accepts agreement and request links. An independent assigned volunteer checks procedure, explains the evidence, discloses conflicts, and can record or release a reasoned payment hold. No deadline pauses. A complaint alone cannot force delay. Hold release applies only to that case. Closure requires resolution of its hold. One independent appeal remains available. With no eligible reviewer the case stays visibly unresolved. The target for linked cases is two UTC weekdays or four urgent hours. The older targets below remain on base-charter cases.
+
+A reviewed denial or rejected procedure can require a fresh proposal. Ballot invalidation requires the voter's misuse report. Exercise invalidation requires the holder's misuse report or an independently invalidated source award. A reviewer can void only an award flagged by changed source evidence. Corrections are linked to the original event. A completed payment is never rewritten. The service relies on an independent human to assess evidence of compromise. A phase change or mere disagreement cannot reinstate a veto. New money or a changed destination needs new authorization.
+
+Unfinished applications and unclaimed commands expire. An already submitted transfer can settle against its original records. Financial review neither reopens the previous veto window nor delays release of unused rights. Available personal funds remain attributable for independently authorized settlement without a hardship statement. Leftover shared money remains restricted to the originating period. No automatic rollover or liquidation runs.
+
+---
+
 # Commonspring v0.3 rules
 
 ## Fixed agreements and participation

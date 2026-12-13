@@ -1,3 +1,28 @@
+# Period implementation · schema 4
+
+The browser, HTTP application, local SQLite writer and optional worker retain the original deployment shape. A term belongs to one circle and one immutable database environment. Version numbers are per circle. No cross-period deposit sweep runs.
+
+| Module | Transaction boundary |
+| --- | --- |
+| `terms.py` | Create or reopen proposal, hold a particular token, accept a snapshot, activate, evaluate full months and calendar credit, end and release. Partial unique indexes limit active ownership and commitments. |
+| `support.py` | Record a structured need, encrypted text evidence, a frozen electorate, decisions, communications and exercise. The first valid exercise changes the token, commitment, grant, allocations, private log and notice together. |
+| `money.py` | Record receipt attribution and immutable owner entries. Reserve exact allocations under the same lock as the balance check. Bind one order to sources, beneficiary, amount and destination. |
+| `cases.py`, `review.py` | Resolve linked conflicts before assignment. Scope private evidence, reasoned holds and reviewed corrections to one procedure. No public audit payload contains the reviewer evidence or named vote. |
+| `payments.py`, `reconciliation.py` | Link provider commands to the period. Exclude those movements from the founding fund, compare ownership with settled net movements and cash. Recheck authorization before recording the outbound claim. |
+| `worker.py`, `db.py` | Process bounded batches of due proposals, agreements, funding, votes and veto windows. Persist deadlines and eligibility in SQLite. Repeat from current state after restart. |
+
+## Invariants and failure handling
+
+- Acquire the SQLite writer lock before examining spendable balances, competing reservations or a decision. A sensitive HTTP action checks its session proof again after acquiring the lock. Domain failure rolls back the entire command.
+- Preserve both the original electorate and the current eligibility check. Later admissions cannot add a voter to a pending application. Earlier ballot records and events remain available to the procedure.
+- Period obligations use only their confirmed sources. Legacy monthly totals exclude period deposits. The existing private global credit still spans the database.
+- A hold blocks payment finalization and submission. The vote and veto clocks continue. If a hold wins the lock before dispatch, no command leaves. Once the outbound marker wins, late objections cannot manufacture a cancellation or a cash return.
+- A confirmed payout posts once to the original sources. A later correction requires new evidence, preserves the entry and changes availability by linked deltas. Protect uncertain reservations across recovery. A restored snapshot cannot establish token availability.
+
+[Money diagram](MONEY.md) · [Veto lifecycle](TERMS.md) · [Migrations and restore boundary](MIGRATIONS.md) · [Measured limits](PERFORMANCE.md)
+
+---
+
 # Architecture
 
 FastAPI serves same-origin JSON and bundled ES modules. SQLite WAL with foreign keys and `BEGIN IMMEDIATE` serializes each domain mutation. One optional local worker handles durable commands, independent comparison and notification housekeeping. There is no mandatory hosted service for the demo, simulator or cost model.

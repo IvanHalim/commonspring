@@ -1,0 +1,1368 @@
+{
+  "seed": 42,
+  "items": [
+    {
+      "scenario": "Generous",
+      "arrangement": "shared",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 1900000,
+      "fulfillment_pct": 63.33,
+      "distribution": [
+        1300000,
+        400000,
+        200000
+      ],
+      "unused": 2060000,
+      "median_hours": 30,
+      "decision_hours": 28,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 800000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 400000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "no_quorum"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 0,
+          "outcome": "rejected"
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 143,
+      "own": 0,
+      "gifts": 0,
+      "shared": 1900000
+    },
+    {
+      "scenario": "Generous",
+      "arrangement": "shared",
+      "veto": true,
+      "requested": 3000000,
+      "paid": 1100000,
+      "fulfillment_pct": 36.67,
+      "distribution": [
+        500000,
+        400000,
+        200000
+      ],
+      "unused": 2860000,
+      "median_hours": 78.0,
+      "decision_hours": 76,
+      "released_at_renewal": 2,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 0,
+          "outcome": "blocked"
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 400000,
+          "outcome": "verified",
+          "payment_hours": 78
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 78
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 78
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "no_quorum"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 0,
+          "outcome": "rejected"
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 1,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 147,
+      "own": 0,
+      "gifts": 0,
+      "shared": 1100000
+    },
+    {
+      "scenario": "Generous",
+      "arrangement": "personal",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 2300000,
+      "fulfillment_pct": 76.67,
+      "distribution": [
+        1300000,
+        300000,
+        700000
+      ],
+      "unused": 1660000,
+      "median_hours": 12,
+      "decision_hours": 4.0,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 800000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 300000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 350000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 150000,
+          "outcome": "verified",
+          "payment_hours": 12
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 0,
+      "rejected": 0,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 0,
+      "insufficient": 1,
+      "reserved": 200000,
+      "review_minutes": 165,
+      "own": 0,
+      "gifts": 2300000,
+      "shared": 0
+    },
+    {
+      "scenario": "Generous",
+      "arrangement": "hybrid",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 2280000,
+      "fulfillment_pct": 76.0,
+      "distribution": [
+        1300000,
+        500000,
+        480000
+      ],
+      "unused": 1680000,
+      "median_hours": 36,
+      "decision_hours": 28,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 800000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 260000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 240000,
+          "outcome": "no_quorum",
+          "payment_hours": 36
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 280000,
+          "outcome": "rejected",
+          "payment_hours": 36
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 159,
+      "own": 0,
+      "gifts": 1900000,
+      "shared": 380000
+    },
+    {
+      "scenario": "Generous",
+      "arrangement": "hybrid",
+      "veto": true,
+      "requested": 3000000,
+      "paid": 2120000,
+      "fulfillment_pct": 70.67,
+      "distribution": [
+        1140000,
+        500000,
+        480000
+      ],
+      "unused": 1840000,
+      "median_hours": 84,
+      "decision_hours": 76,
+      "released_at_renewal": 2,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 640000,
+          "outcome": "blocked",
+          "payment_hours": 37
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 260000,
+          "outcome": "verified",
+          "payment_hours": 84
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 84
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 84
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 240000,
+          "outcome": "no_quorum",
+          "payment_hours": 36
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 280000,
+          "outcome": "rejected",
+          "payment_hours": 36
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 1,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 171,
+      "own": 0,
+      "gifts": 1900000,
+      "shared": 220000
+    },
+    {
+      "scenario": "Low participation",
+      "arrangement": "shared",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 1900000,
+      "fulfillment_pct": 63.33,
+      "distribution": [
+        1300000,
+        400000,
+        200000
+      ],
+      "unused": 2060000,
+      "median_hours": 30,
+      "decision_hours": 28,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 800000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 400000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "no_quorum"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 0,
+          "outcome": "rejected"
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 143,
+      "own": 0,
+      "gifts": 0,
+      "shared": 1900000
+    },
+    {
+      "scenario": "Low participation",
+      "arrangement": "shared",
+      "veto": true,
+      "requested": 3000000,
+      "paid": 1900000,
+      "fulfillment_pct": 63.33,
+      "distribution": [
+        1300000,
+        400000,
+        200000
+      ],
+      "unused": 2060000,
+      "median_hours": 78,
+      "decision_hours": 76,
+      "released_at_renewal": 3,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 800000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 400000,
+          "outcome": "verified",
+          "payment_hours": 78
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 78
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 78
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "no_quorum"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 0,
+          "outcome": "rejected"
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 143,
+      "own": 0,
+      "gifts": 0,
+      "shared": 1900000
+    },
+    {
+      "scenario": "Low participation",
+      "arrangement": "personal",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 700000,
+      "fulfillment_pct": 23.33,
+      "distribution": [
+        0,
+        0,
+        700000
+      ],
+      "unused": 3460000,
+      "median_hours": 12,
+      "decision_hours": 4.0,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 350000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 150000,
+          "outcome": "verified",
+          "payment_hours": 12
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 0,
+      "rejected": 0,
+      "unassigned": 1,
+      "uncertain": 0,
+      "expired": 0,
+      "insufficient": 5,
+      "reserved": 0,
+      "review_minutes": 108,
+      "own": 150000,
+      "gifts": 550000,
+      "shared": 0
+    },
+    {
+      "scenario": "Low participation",
+      "arrangement": "hybrid",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 1008000,
+      "fulfillment_pct": 33.6,
+      "distribution": [
+        280000,
+        268000,
+        460000
+      ],
+      "unused": 3152000,
+      "median_hours": 36.0,
+      "decision_hours": 28,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 268000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 280000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 180000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "no_quorum"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 280000,
+          "outcome": "rejected",
+          "payment_hours": 36
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 0,
+      "expired": 1,
+      "insufficient": 2,
+      "reserved": 0,
+      "review_minutes": 110,
+      "own": 128000,
+      "gifts": 660000,
+      "shared": 220000
+    },
+    {
+      "scenario": "Low participation",
+      "arrangement": "hybrid",
+      "veto": true,
+      "requested": 3000000,
+      "paid": 1008000,
+      "fulfillment_pct": 33.6,
+      "distribution": [
+        280000,
+        268000,
+        460000
+      ],
+      "unused": 3152000,
+      "median_hours": 84.0,
+      "decision_hours": 76,
+      "released_at_renewal": 3,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 268000,
+          "outcome": "verified",
+          "payment_hours": 84
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 280000,
+          "outcome": "verified",
+          "payment_hours": 84
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 180000,
+          "outcome": "verified",
+          "payment_hours": 84
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "no_quorum"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 280000,
+          "outcome": "rejected",
+          "payment_hours": 36
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 0,
+      "expired": 1,
+      "insufficient": 2,
+      "reserved": 0,
+      "review_minutes": 110,
+      "own": 128000,
+      "gifts": 660000,
+      "shared": 220000
+    },
+    {
+      "scenario": "Repeated obstruction",
+      "arrangement": "shared",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 1900000,
+      "fulfillment_pct": 63.33,
+      "distribution": [
+        1300000,
+        400000,
+        200000
+      ],
+      "unused": 2060000,
+      "median_hours": 30,
+      "decision_hours": 28,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 800000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 400000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 30
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "no_quorum"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 0,
+          "outcome": "rejected"
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 143,
+      "own": 0,
+      "gifts": 0,
+      "shared": 1900000
+    },
+    {
+      "scenario": "Repeated obstruction",
+      "arrangement": "shared",
+      "veto": true,
+      "requested": 3000000,
+      "paid": 200000,
+      "fulfillment_pct": 6.67,
+      "distribution": [
+        0,
+        0,
+        200000
+      ],
+      "unused": 3760000,
+      "median_hours": 78.0,
+      "decision_hours": 29,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 0,
+          "outcome": "blocked"
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 0,
+          "outcome": "blocked"
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 0,
+          "outcome": "blocked"
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 78
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 0,
+          "outcome": "no_quorum"
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 0,
+          "outcome": "rejected"
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 3,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 155,
+      "own": 0,
+      "gifts": 0,
+      "shared": 200000
+    },
+    {
+      "scenario": "Repeated obstruction",
+      "arrangement": "personal",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 1980000,
+      "fulfillment_pct": 66.0,
+      "distribution": [
+        1000000,
+        300000,
+        680000
+      ],
+      "unused": 1980000,
+      "median_hours": 12,
+      "decision_hours": 4.0,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 520000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 0,
+          "outcome": "insufficient"
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 480000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 180000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 300000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 350000,
+          "outcome": "verified",
+          "payment_hours": 12
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 150000,
+          "outcome": "verified",
+          "payment_hours": 12
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 0,
+      "rejected": 0,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 0,
+      "insufficient": 1,
+      "reserved": 200000,
+      "review_minutes": 165,
+      "own": 0,
+      "gifts": 1980000,
+      "shared": 0
+    },
+    {
+      "scenario": "Repeated obstruction",
+      "arrangement": "hybrid",
+      "veto": false,
+      "requested": 3000000,
+      "paid": 2128000,
+      "fulfillment_pct": 70.93,
+      "distribution": [
+        1148000,
+        500000,
+        480000
+      ],
+      "unused": 1832000,
+      "median_hours": 36,
+      "decision_hours": 28,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 648000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 260000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 500000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 36
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 240000,
+          "outcome": "no_quorum",
+          "payment_hours": 36
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 280000,
+          "outcome": "rejected",
+          "payment_hours": 36
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 0,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 159,
+      "own": 0,
+      "gifts": 1748000,
+      "shared": 380000
+    },
+    {
+      "scenario": "Repeated obstruction",
+      "arrangement": "hybrid",
+      "veto": true,
+      "requested": 3000000,
+      "paid": 1608000,
+      "fulfillment_pct": 53.6,
+      "distribution": [
+        888000,
+        240000,
+        480000
+      ],
+      "unused": 2352000,
+      "median_hours": 37.0,
+      "decision_hours": 29,
+      "released_at_renewal": 0,
+      "recommitted": 0,
+      "events": [
+        {
+          "expense": "newcomer emergency",
+          "requested": 800000,
+          "paid": 488000,
+          "outcome": "blocked",
+          "payment_hours": 37
+        },
+        {
+          "expense": "overlooked transport",
+          "requested": 400000,
+          "paid": 0,
+          "outcome": "blocked"
+        },
+        {
+          "expense": "next month's rent",
+          "requested": 500000,
+          "paid": 400000,
+          "outcome": "blocked",
+          "payment_hours": 37
+        },
+        {
+          "expense": "routine need",
+          "requested": 200000,
+          "paid": 200000,
+          "outcome": "verified",
+          "payment_hours": 84
+        },
+        {
+          "expense": "missed quorum",
+          "requested": 300000,
+          "paid": 240000,
+          "outcome": "no_quorum",
+          "payment_hours": 36
+        },
+        {
+          "expense": "negative vote",
+          "requested": 350000,
+          "paid": 280000,
+          "outcome": "rejected",
+          "payment_hours": 36
+        },
+        {
+          "expense": "unavailable reviewer",
+          "requested": 100000,
+          "paid": 0,
+          "outcome": "unassigned"
+        },
+        {
+          "expense": "lost acknowledgement",
+          "requested": 200000,
+          "paid": 0,
+          "outcome": "uncertain"
+        },
+        {
+          "expense": "last day",
+          "requested": 150000,
+          "paid": 0,
+          "outcome": "expired"
+        }
+      ],
+      "blocked": 3,
+      "no_quorum": 1,
+      "rejected": 1,
+      "unassigned": 1,
+      "uncertain": 1,
+      "expired": 1,
+      "insufficient": 0,
+      "reserved": 200000,
+      "review_minutes": 187,
+      "own": 0,
+      "gifts": 1568000,
+      "shared": 40000
+    }
+  ],
+  "assumptions": [
+    "Eight fictional members make one round of deposits from Rp0 to Rp1,500,000, including a newcomer on an approved pause. Three sustained members commit only in enabled runs. No fees.",
+    "Nine expenses include a popular emergency, overlooked transport, a different rent month, an unavailable reviewer, a lost acknowledgement and a late need. Distribution follows recipient order. Unused includes reserves and excludes uncertain payments.",
+    "Assumed donor probabilities are 85%, 15% and 65%. Overlooked requests get 18% of that chance. Each donor offers up to Rp180,000. Half funding is useful. The example hybrid is 80% personal.",
+    "A shared vote takes 24 hours. Passing grants wait 48 more hours or six for the verified emergency. In generous and obstruction scenarios two holders try to block the first approval. Only one spends. Obstruction assumes up to three distinct blocks. Unused rights release on renewal.",
+    "Median hours measure payment eligibility. Review minutes include volunteer effort. This illustration predicts neither member behavior nor fairness."
+  ]
+}
