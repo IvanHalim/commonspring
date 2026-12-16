@@ -5,10 +5,11 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from . import money
+from . import batches, limits, money
+from .recovery import lookup_allowed
 from .db import require_current
 from .domain import DomainError, uid
-from .provider import ID, Uncertain, canonical, digest, instant, reference, whole
+from .provider import MEMBER_CAPABILITIES, ID, Uncertain, canonical, digest, instant, reference, whole
 
 
 def totals(c,cid):
@@ -48,6 +49,18 @@ class Payments:
         self.backlog_limit=max(1,int(os.environ.get("COMMONSPRING_WORK_LIMIT","2000")))
         if provider and (service.db.mode,service.db.account)!=(provider.mode,provider.account):
             raise ValueError("Provider and database binding differ.")
+
+    def member_fee_cap(self):
+        return whole(getattr(self.p, "payout_fee_cap", 0)) + whole(self.daily_fee_hold)
+
+    def supports_member_accounts(self):
+        return bool(self.p and self.p.mode == "fixture" and
+                    MEMBER_CAPABILITIES <= getattr(self.p, "capabilities", frozenset()))
+
+    def require_member_accounts(self):
+        if not self.supports_member_accounts():
+            missing = ", ".join(sorted(MEMBER_CAPABILITIES - getattr(self.p, "capabilities", frozenset())))
+            raise DomainError("Unsupported member account integration. Missing " + (missing or "approved rail") + ".", 409)
 
     def available(self):
         if not self.p:
@@ -98,6 +111,7 @@ class Payments:
         if not 0<whole(amount)<=10**12 or not ID.fullmatch(client_key):
             raise DomainError("Invalid contribution details.")
         with self.s.db.transaction(True) as c:
+            limits.exclude_founding(c)
             self.s._access(c,user,circle)
             prior=c.execute("SELECT id,amount,state FROM intents WHERE kind='collection' AND circle_id=? AND owner=? AND client_key=?",(circle,user,client_key)).fetchone()
             if prior:
@@ -125,6 +139,7 @@ class Payments:
     def payout(self,user,request):
         self.available()
         with self.s.db.transaction(True) as c:
+            limits.exclude_founding(c)
             req,rules=self.s._request(c,user,request,True)
             circle=req["circle_id"]
             payload=self.s._payload(c,circle,"payout",request,"")
@@ -187,7 +202,8 @@ class Payments:
             return False
         if c.execute("SELECT 1 FROM pauses WHERE scope IN ('account',?)",(circle,)).fetchone():
             return False
-        if (c.execute("SELECT 1 FROM ownership_totals WHERE balance<0 LIMIT 1").fetchone() or
+        if (money.sponsor(c)["available"] < 0 or
+                c.execute("SELECT 1 FROM ownership_totals WHERE balance<0 LIMIT 1").fetchone() or
                 c.execute("SELECT 1 FROM fund_summary WHERE cash<0 LIMIT 1").fetchone()):
             # All periods use the same provider account. A negative source
             # cannot be financed by spending a different period's cash.
@@ -258,19 +274,33 @@ class Payments:
                 c.execute("UPDATE intents SET due=? WHERE id=? AND sent IS NOT NULL AND state NOT IN ('stale','failed')",(now,notice["intent"]))
                 c.execute("UPDATE inbox SET state='processed' WHERE id=?",(notice["id"],))
             i=c.execute("""SELECT * FROM intents WHERE state IN ('queued','pending','uncertain','settling','return_pending')
-                AND due<=? AND ((SELECT restored FROM environment) IS NULL OR NOT EXISTS
-                (SELECT 1 FROM term_intents x WHERE x.intent=intents.id)) ORDER BY due,created,rowid LIMIT 1""",(now,)).fetchone()
+                AND due<=? AND ((SELECT restored FROM environment) IS NULL OR
+                (sent IS NOT NULL AND EXISTS(SELECT 1 FROM reconstructions WHERE completed IS NULL)) OR
+                (NOT EXISTS(SELECT 1 FROM reconstructions WHERE completed IS NULL) AND NOT EXISTS
+                (SELECT 1 FROM term_intents x WHERE x.intent=intents.id))) ORDER BY due,created,rowid LIMIT 1""",(now,)).fetchone()
             if not i:
                 return bool(notice)
             link=money.binding(c,i["id"])
+            recovering=lookup_allowed(c,i)
+            dispatch=False
             if link:
-                require_current(c)
+                if not recovering:
+                    require_current(c)
+                if not self.supports_member_accounts():
+                    self.finding(c,i,"unsupported member account integration",digest(i["id"]))
+                    c.execute("UPDATE intents SET due=? WHERE id=?", (now+3600,i["id"]))
+                    return True
+                dispatch=bool(link["transfer"] and c.execute(
+                    "SELECT 1 FROM batch_dispatch WHERE transfer=?", (link["transfer"],)).fetchone())
             lookup_only=i["kind"]=="payout" and c.execute("SELECT 1 FROM restore_requests WHERE request_id=?",(i["request_id"],)).fetchone()
             send=i["sent"] is None and not lookup_only
             if send and link and i["kind"]=="collection" and not money.collection_open(c,link,i["owner"],self.s.now()):
                 c.execute("UPDATE intents SET state='stale' WHERE id=?",(i["id"],))
                 return True
             if send and link and i["kind"]=="payout":
+                if not self._open(c,i["circle_id"]):
+                    c.execute("UPDATE intents SET due=? WHERE id=?", (now+60,i["id"]))
+                    return True
                 try:
                     ready=money.authorize_claim(self,c,link,self.s.now())
                 except DomainError:
@@ -294,9 +324,17 @@ class Payments:
             # Commit claim before calling the provider. A crash here only permits a GET.
             c.execute("""UPDATE intents SET sent=COALESCE(sent,?),state='uncertain',due=?,attempts=attempts+1
                          WHERE id=?""",(now,now+max(60,min(3600,2**min(i["attempts"]+1,12))),i["id"]))
-            money.provider_state(c,link,"uncertain")
+            money.provider_state(c,link,"uncertain",now)
         try:
             obj=None
+            if link and link["transfer"] and not dispatch:
+                if recovering:
+                    return True
+                send=batches.secure(self,i,link["transfer"])
+                if not send:
+                    return True
+            elif send and link and i["kind"]=="collection":
+                self.p.register_title(reference(i),i["owner"])
             if not send or i["kind"]=="payout":
                 obj=self.p.lookup(i)
             if obj is None and send:
@@ -316,7 +354,9 @@ class Payments:
                 checkout=url if parsed.scheme=="https" and parsed.netloc in ("checkout.xendit.co","checkout-staging.xendit.co") else None
                 c.execute("""UPDATE intents SET remote_id=?,checkout=COALESCE(?,checkout),provider_status=?,state=?,
                     paid_at=COALESCE(paid_at,?),due=? WHERE id=?""",(obj["id"],checkout,obj["status"],state,at,now+min(3600,60*2**min(6,i["attempts"])),i["id"]))
-                money.provider_state(c,link,state)
+                if link and link["transfer"] and state=="failed":
+                    batches.verify(self,c,i,link["transfer"],"released")
+                money.provider_state(c,link,state,now)
                 if state=="failed" and i["kind"]=="payout":
                     c.execute("DELETE FROM restore_requests WHERE request_id=?",(i["request_id"],))
             if state in ("settling","return_pending"):
@@ -354,7 +394,8 @@ class Payments:
         if not amount or (amount!=i["amount"] and not correcting):
             raise DomainError("Statement principal mismatch.")
         fees=r.get("fee")
-        if not isinstance(fees,dict) or any(fees.get(k,0) for k in ("third_party_withholding_tax","xendit_withholding_tax")):
+        if not isinstance(fees,dict) or any(value for key,value in fees.items()
+                                             if key not in ("xendit_fee","value_added_tax")):
             raise DomainError("The provider fee breakdown requires review.")
         fee=whole(fees.get("xendit_fee"))+whole(fees.get("value_added_tax"))
         tag=("refund" if collection else "return") if correcting else i["kind"]
@@ -363,7 +404,7 @@ class Payments:
 
     def observe(self,c,i,row,*,correction=False):
         link=money.binding(c,i["id"])
-        if link:
+        if link and not lookup_allowed(c,i):
             require_current(c)
         e=self.evidence(c,i,row)
         if not e["settled"]:
@@ -389,8 +430,10 @@ class Payments:
         elif primary or i["paid_at"] is None:
             raise DomainError("Missing confirmed product status or duplicate payment.")
         c.execute("INSERT INTO movements VALUES(?,?,?,?,?,?,?,?,?)",(e["id"],i["id"],e["kind"],e["gross"],e["fee"],e["occurred"],self.s.now(),primary["id"] if change else None,signature))
-        if self.daily_fee_hold:
-            c.execute("INSERT INTO unbilled_fees VALUES(?,?,?,?)",(e["id"],i["id"],self.daily_fee_hold,self.daily_fee_hold))
+        if self.daily_fee_hold and (not link or link["transfer"] and not change):
+            allowance = self.daily_fee_hold if not link else min(self.daily_fee_hold, max(0,i["fee_cap"]-e["fee"]))
+            if allowance:
+                c.execute("INSERT INTO unbilled_fees VALUES(?,?,?,?)",(e["id"],i["id"],allowance,allowance))
         if not change:
             state="confirmed"
             if i["kind"]=="collection":

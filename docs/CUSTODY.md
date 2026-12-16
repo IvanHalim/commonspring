@@ -1,49 +1,33 @@
-# v0.4 ownership and custody review · 14 December 2026
+# Custody decision record
 
-**No live custody or payment authority.** Personal and hybrid attribution is an internal test ledger. There is no evidence that individual balances are safeguarded, segregated or recoverable. A record of acceptance does not establish enforceability.
+**17 December 2026 · No partner appointed. Live use remains blocked.** The ledger records who is owed what. A legal right to safeguard money, restrict redemption, apply a group decision or administer insolvency needs separate written evidence. No business-specific permission, credentialed API result or price quote has been obtained.
 
-Bank Indonesia's [PBI 10/2025](https://www.bi.go.id/id/publikasi/peraturan/Pages/PBI_102025.aspx) and [PADG 32/2025](https://www.bi.go.id/id/publikasi/peraturan/pages/padg_322025.aspx) address payment activities including account administration and access to sources of funds. Have qualified Indonesian counsel and a proposed licensed partner map the actual entity, flow and member rights to the applicable framework before any real operation. No classification or license determination was made here.
+## Structures to evaluate
 
-The [Indonesian provider terms](https://www.xendit.co/id/syarat-dan-ketentuan/) and [payout integration guide](https://docs.xendit.co/docs/integration-payouts) were reviewed as public documents. The guide describes an API integration. No written confirmation was obtained for pooling unrelated people's funds, long holding periods, voluntary transfers to other members or exit claims. Obtain explicit authorization for each arrangement and exact fee/refund allocation before considering it. Identify the account holder, beneficial interests, bank and payment roles, insolvency treatment, settlement timelines, complaint handling and independently enforced approvals. A test merchant balance cannot answer those questions.
-
-The shared-only comparison below is historical. See [period accounting](MONEY.md) for the new split, withdrawal and gift flows.
-
----
-
-# Custody decision record · Indonesia, IDR · 11 December 2026
-
-**Decision.** Build and measure single-business Xendit test integration. Defer any selection of a live account holder, custodian or licensed intermediary until qualified Indonesian counsel, the proposed entity and the provider have confirmed the arrangement in writing. No agreement or external appointment has been made for this project.
-
-| Status | Question | Decision or available evidence |
+| Candidate | What the system could record | What remains to prove |
 | --- | --- | --- |
-| Proposed | Intended flow and purpose | A member contributes to a circle’s shared pool. The member has agreed participation and voting rights. A grant requires a passing vote, available funds and two independent app approvals. No entitlement to repayment, interest, individual withdrawal or a guaranteed grant is offered. |
-| Supported by public documentation | Candidate institution and product | Xendit’s Indonesian terms describe the service provider and the client relationship. The API offers collections, a merchant balance, reporting and bank payouts. The public terms and API describe payment services. A ring-fenced member trust or escrow right would require its own evidence. [Indonesian terms](https://www.xendit.co/id/syarat-dan-ketentuan/) · [Provider balance API](https://github.com/xendit/xendit-python/blob/master/docs/BalanceApi.md) |
-| Unresolved | Institution actually holding cash, account title and beneficiary | No merchant, bank or partner account is open for Commonspring. Obtain the contracting entity’s legal name, underlying bank/product, account title, beneficial interest in unused funds, creditor/insolvency treatment, withdrawal rights and member disclosures. No named founder is assumed to hold title. |
-| Proposed | Separation | A future accountable Indonesian entity or qualified partner would maintain a dedicated operating arrangement for community money and a separate operating-expense account. The app’s per-circle allocation is bookkeeping. Legal segregation between circles, from the platform or on insolvency requires documents and enforceable controls. |
-| Unresolved | Permitted use | Obtain **written** approval for third-party contributions, pooled balances across circles, the dwell time, discretionary grants to individuals, access by stewards, fees, balance limits and closure. Ordinary merchant API access settles none of these questions. [Provider pricing and eligibility](https://www.xendit.co/en/pricing/) |
-| Supported by public documentation | Indonesian payment framework | Bank Indonesia publishes the payment industry framework and implementing requirements. Map the entity’s actual activities to the applicable PJP/partner permissions with counsel and the proposed partner. [PBI 10/2025](https://www.bi.go.id/id/publikasi/peraturan/Pages/PBI_102025.aspx) · [PADG 32/2025](https://www.bi.go.id/id/publikasi/peraturan/pages/padg_322025.aspx) · [BI licensing](https://www.bi.go.id/id/fungsi-utama/sistem-pembayaran/perizinan/default.aspx) |
-| Unresolved | Compliance and privacy | Confirm onboarding, beneficial owners, beneficiary checks, AML/CFT responsibilities, lawful processing, transfers, notices, retention, incident duties and data subject rights for this design. No real identity documents are requested. [Indonesia Personal Data Protection Law 27/2022](https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022) |
-| Proposed | Fees, refunds and shortfalls | Record exact gross and attributable costs. Investigate lump-sum debits using invoice line evidence. Freeze affected outgoing commands on unexplained differences. A negative allocation remains visible. A new contribution, fee allocation or sponsor subsidy requires its own evidence and authority. |
-| Unresolved | Consumer complaints | Maintain private internal review and consent-based escalation. Assess recipient, jurisdiction, scope, response commitment, evidence limits and access terms before naming an operational route. LAPS SJK describes eligibility associated with financial-services disputes. No confirmed route covers these circles. [LAPS SJK FAQ](https://www.lapssjk.id/page/faq) |
+| Individual bank or electronic-money accounts | Provider customer identity and each personal balance | Whether the exact product can lawfully reserve an amount, allow a collective instruction, preserve redemption rights and enforce release |
+| Provider subaccounts | Separate platform balances and transaction identifiers | Account title, beneficial interests, customer eligibility, dashboard and key privileges, withdrawal and recovery controls |
+| Common provider account plus member ledger | Member claims and commitments, as modeled here | Segregation, shortfall allocation, insolvency, trust rights and enforceability against the account holder |
+| Independent bank escrow or trust arrangement | Agent instructions and a reconciled schedule of beneficiaries | Accepted purpose, onboarding, decision evidence, enforceable mandate, dispute process, pricing and minimum scale |
 
-## Money flow and authority
+A virtual account can identify a payment into any of several structures. A separate balance in software or a signed in-app agreement alone cannot settle legal title.
 
-```mermaid
-flowchart LR
-    M[Member] -->|Test payment link| P[Xendit test business]
-    P -->|Verified product status| W[Local durable worker]
-    P -->|Independent transaction pages and cash| R[Reconciliation]
-    W -->|Settled principal and fee| L[Circle allocation]
-    L -->|Reserve after eligible roster vote| A[Two MFA stewards approve a versioned destination]
-    A -->|One durable payout command| P
-    P -->|Test bank payout| B[Synthetic beneficiary]
-    R -->|Evidence and scoped outgoing holds| L
-```
+## Primary material checked
 
-**Proposed app controls.** The applicant requests assistance and supplies a versioned destination. An independent steward inspects the destination. Two distinct active stewards, excluding the applicant, authorize the payout. The worker owns submission and only queries an uncertain transfer. Members can withdraw a request before submission. Once sent, it holds its reservation until provider evidence resolves the transfer. There is no post-submission cancellation control in the app.
+- Bank Indonesia lists [PADG 32/2025](https://www.bi.go.id/id/publikasi/peraturan/pages/padg_322025.aspx) as effective 31 March 2026. [The regulation, Article 26(2) and (3)(b), printed page 14](https://www.bi.go.id/id/publikasi/peraturan/Documents/PADG-322025-Rev.pdf#page=14) addresses using the balance to zero and prohibits unilateral withholding or blocking of e-money value by the relevant issuer. Obtain qualified advice on this particular product, custody and redemption design. The word unilateral supplies no affirmative approval of contract locks.
+- [ShopeePay Indonesia's account terms](https://shopeepay.co.id/terms) describe adding money through payment identifiers and transferring funds to a registered bank account. They establish no Commonspring authority over such a wallet.
+- [XenPlatform overview](https://docs.xendit.co/docs/xenplatform-overview) describes subaccount balances. The [Accounts V3 migration guide](https://docs.xendit.co/docs/xenplatform-v3-api-migration-guide) changes the V2 type and identity fields, removes the prior type selector and announces an in-house transfer pause from 1 February 2027. Confirm timing, account cohort and alternatives in writing. A split at payment time cannot be assumed to enable later collective deductions.
+- The [Xendit payout guide](https://docs.xendit.co/docs/integration-payouts) documents idempotency, lookup and V3 amount conventions. The existing adapter uses V2 test calls. [Indonesian service terms](https://www.xendit.co/id/syarat-dan-ketentuan/) discuss reserves for merchant liabilities. They provide no evidence of member-controlled mutual-aid reservations.
+- [Bank Mandiri Trust Services](https://www.bankmandiri.co.id/en/jasa-trust-services) lists an escrow agent service. Eligibility, instruction format, fixed minimum, fees and any API all remain unknown.
 
-**Unresolved external authority.** A dashboard owner, API key holder, bank signatory, provider-support recovery process or infrastructure administrator might bypass both app signatures. A single person could also control two accounts. Before a pilot, establish provider-enforced maker/checker authority on every rail, deny unilateral withdrawals, restrict key creation and credential recovery, inventory dashboard administrators, rehearse removal, export independent statements and name backup signatories. Obtain evidence of the provider’s own enforcement, including emergency or support-assisted resets. The app cannot revoke provider access.
+These findings document public pages as read on the date above. Account-specific terms and the actual law applicable at launch require fresh verification.
 
-**Proposed continuity.** If a steward disappears, the member roster can propose removal or replacement. Preserve frozen requests and holds through deadlock. If no valid roster or signatories remain, keep disbursements paused. A documented successor entity or administrator would inventory liabilities and pending transfers, reconcile to partner records, communicate privately and administer unspent balances under the governing agreements. Spent grants have no promised recovery. Verify partner-failure, insolvency, bankruptcy, deceased signatory, closure and long-unclaimed-balance procedures with the actual parties.
+## Written decisions required before real money
 
-Public sources above were consulted 11 December 2026. Status “confirmed by agreement” applies to zero assertions.
+1. **Indonesian counsel and partner compliance, unassigned.** Identify the licensed custodian, product version, underlying account holder and beneficiaries. Obtain the signed mandate and legal analysis covering collection, consent withdrawal, commitment duration, collectively authorized debits despite a no vote, hardship exit, expiry, redemption, insolvency, privacy, AML/KYC, consumer redress and unclaimed funds.
+2. **Partner security owner and independent assessor, unassigned.** Demonstrate enforcement across member apps, API scopes, dashboards, automated withdrawals, support overrides, key issuance, role changes, device loss and recovery. Test alternate-channel withdrawals while committed. Prove maker and checker independence outside Commonspring.
+3. **Reconciliation lead and provider engineering, unassigned.** Bind the exact business, permitted participants, IDR rail, version, callback verification, source references, independent statement, charges including tax, delayed billing, partial source failure, ambiguous outcome, return and release tests. Save only redacted evidence and match attribution and cash.
+4. **Finance and operations, unassigned.** Obtain quotes for each unit, identify and pre-fund the fee sponsor, set exposure and shortfall backstops, appoint dispute and closure owners, and rehearse partner failure. No assumption of free internal transfers is permitted.
+
+[Capability checks](PROVIDER.md) · [Pilot gates](READINESS.md) · [Runbook](PILOT.md)

@@ -153,6 +153,8 @@ class Authority:
         return stewards
 
     def _sufficient(self, conn, circle, payload):
+        if conn.execute("SELECT 1 FROM pauses WHERE scope IN ('account',?)", (circle["id"],)).fetchone():
+            raise DomainError("Outgoing activity is paused for review.", 409)
         funds = self._funds(conn, circle)
         required = funds["committed"] + (circle["reserve_floor"] if funds["committed"] else 0)
         available_balance = funds["balance"] if payload["kind"] == "payout" else funds["balance"] + payload["amount"]

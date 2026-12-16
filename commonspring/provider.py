@@ -69,7 +69,16 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+# Integration gates are capabilities of an approved rail and account binding,
+# never inferred from the shape of an invoice or a successful HTTP response.
+MEMBER_CAPABILITIES = frozenset({
+    "identity_binding", "collection", "member_balances", "commitment_reservation",
+    "authorized_debit", "payout", "release", "statement", "fees", "returns", "credential_scope"
+})
+
+
 class Xendit:
+    capabilities = frozenset({"collection","payout","statement","fees","returns"})
     mode = "xendit-test"
 
     def __init__(self,key,account,token,*,transport=None):

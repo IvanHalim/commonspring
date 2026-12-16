@@ -7,7 +7,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Commonspring_v0.4"
+NAME = "Commonspring_v0.5"
 FILES = """
 .gitattributes .gitignore offline/wheel_manifest.json README.md CHANGELOG.md IMPLEMENTATION_STATUS.md VERIFICATION.md CODEX_HANDOFF.md
 bootstrap.py run.py requirements.txt requirements-dev.txt requirements-browser.txt
@@ -36,8 +36,16 @@ tests/browser_finance.py tests/provider_fixture.py tests/test_account_governance
 commonspring/migrations/004a.sql commonspring/migrations/004b.sql commonspring/migrations/004c.sql
 commonspring/terms.py commonspring/money.py commonspring/support.py commonspring/review.py commonspring/static/terms.js
 scripts/benchmark_terms.py scripts/scenarios.py tests/browser_terms.py tests/test_terms.py tests/test_money.py
-tests/test_support_v4.py tests/test_cost_v4.py docs/PRODUCT_DECISIONS_V0_4.md docs/TERMS.md docs/MONEY.md
+tests/test_support_v4.py tests/test_cost_v4.py docs/V0_3_TO_V0_5_CHANGE_MAP.md docs/TERMS.md docs/MONEY.md
 docs/SCENARIOS.md docs/scenarios.json docs/PERFORMANCE.md docs/legacy_benchmark_v4.json docs/term_benchmark.json
+
+IMPLEMENTATION_REPORT.md docs/RECOVERY.md docs/PILOT.md docs/legacy_benchmark_v5.json
+commonspring/migrations/005a.sql commonspring/migrations/005b.sql commonspring/migrations/005c.sql
+commonspring/batches.py commonspring/limits.py commonspring/cutover.py commonspring/operations.py commonspring/notices.py
+deploy/Caddyfile deploy/commonspring.service deploy/commonspring-worker.service deploy/roles.example.json
+scripts/sandbox_check.py scripts/pilot.py
+tests/test_finance_v5.py tests/test_collective.py tests/test_recovery_v5.py tests/test_operations_v5.py
+tests/fixtures/v4_agreement.sql
 """.split()
 
 
@@ -51,7 +59,7 @@ def release_wheels(wheelhouse=None):
     # An existing verified release can supply the same locked distributions for a local rebuild.
     previous=ROOT/(NAME+".zip")
     if not previous.is_file():
-        previous=ROOT/"Commonspring_v0.3.zip"
+        previous=ROOT/"Commonspring_v0.4.zip"
     archive=ZipFile(previous) if not directory.is_dir() and previous.is_file() else None
     try:
         for name,expected in sorted(lock.items()):
@@ -68,13 +76,18 @@ def release_wheels(wheelhouse=None):
 
 
 def member(archive,relative,data):
-    info=ZipInfo(f"{NAME}/{relative}",(2026,12,14,0,0,0))
+    info=ZipInfo(f"{NAME}/{relative}",(2026,12,17,0,0,0))
     info.external_attr=0o100644 << 16
     info.compress_type=ZIP_DEFLATED
     archive.writestr(info,data)
 
 
 def build(wheelhouse=None):
+    if len(set(FILES)) != len(FILES) or any(
+            Path(f).is_absolute() or ".." in Path(f).parts or
+            Path(f).suffix not in {".txt",".md",".json",".sql",".py",".service",".svg",".html",".css",".js"}
+            and f not in {".gitignore",".gitattributes","deploy/Caddyfile"} for f in FILES):
+        raise ValueError("Unsafe or duplicated release entry")
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:
         path=Path(temp)/(NAME+".zip")
         with ZipFile(path,"w",compression=ZIP_DEFLATED) as archive:

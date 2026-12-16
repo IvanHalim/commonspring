@@ -1,12 +1,21 @@
-# 0.4.0 · 14 December 2026
+# Changelog
+
+## 0.5.0 · 17 December 2026
+
+- Replaced anonymous new-period funding with owner commitments, equal frozen shares, free wallet top-ups, voluntary gap funding, tracked payouts and release of each owner's remaining claim.
+- Replaced the absolute veto with one personal exemption per member and collective contract. Added scheduled decisions, separate nonresponse, deadlines, sponsor charges and reviewed early exit.
+- Added schema-4 preflight and archives, source-level provider evidence, a test notification outbox, fixed pilot limits, protected recovery and independent operator controls.
+- Updated browser workflows, tests, seeded comparisons, local workload evidence, partner questions, runbooks and release verification. The release remains simulation-only for member-owned money.
+
+## Historical releases
+
+## 0.4.0 · 14 December 2026
 
 - Added separate, versioned financial periods with explicit final acceptance, roster changes, late admission, renewal and voluntary commitment of earned vetoes.
 - Added personal ownership, hybrid splits, gift reservations, signed payment orders, exit settlement and source-aware test-provider reconciliation. Existing shared money remains in the original account.
 - Added encrypted statement evidence, independent verification, a rolling cap, cooldowns, scoped review holds, procedural corrections and genuine blocking vetoes on shared grants.
 - Added a fresh synthetic completed period, 15 seeded comparisons, cost projections, local concurrency measurements, migration and restore tests, and desktop and narrow-screen workflows.
 - Kept live payments disabled. Existing provider fees prevent the new zero-fee payout path on the configured Xendit test adapter.
-
-# Changelog
 
 ## 0.3.0 · 11 December 2026
 

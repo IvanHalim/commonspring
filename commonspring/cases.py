@@ -61,7 +61,7 @@ class Cases:
 
     def _event(self, conn, row, user, event, body, audience="shared"):
         conn.execute("""INSERT INTO case_events(case_id,actor,event,audience,body,round,created_at)
-                        VALUES (?,?,?,?,?,?,?)""", (row["id"], user, event, audience, body, row["round"], self.now()))
+                        VALUES (?,?,?,?,?,?,?)""", (row["id"], user, event, audience, self.protection.encrypt(body), row["round"], self.now()))
 
     def _case_notify(self, conn, row):
         challenge = self._open_challenge(conn,row["id"])
@@ -216,8 +216,9 @@ class Cases:
             conn.execute("""INSERT INTO cases(id,circle_id,filer,respondent,category,allegation,concern,requested,link_kind,
                 link_id,evidence,urgency,stage,round,created_at,phase_at,due_at) VALUES
                 (?,?,?,?,?,?,?,?,?,?,?,?,'escalated',1,?,?,?)""",
-                (case,circle,user,respondent,data.category,data.allegation,data.concern,data.requested,data.link_kind,
-                 data.link_id,data.evidence,urgency,self.now(),self.now(),due_at(data.link_kind, self.now(), urgency)))
+                (case,circle,user,respondent,data.category,self.protection.encrypt(data.allegation),
+                 self.protection.encrypt(data.concern), self.protection.encrypt(data.requested), data.link_kind,
+                 data.link_id,self.protection.encrypt(data.evidence) if data.evidence else "",urgency,self.now(),self.now(),due_at(data.link_kind, self.now(), urgency)))
             conn.executemany("INSERT INTO case_conflicts VALUES (?,?)", [(case, person) for person in people])
             row = self._case(conn, case)
             if data.link_kind in review.KINDS:
@@ -251,17 +252,17 @@ class Cases:
             challenge = self._open_challenge(conn,case)
             result["conflict_pending"] = bool(challenge)
             if role == "conflict_check":
-                result["challenge_reason"] = challenge["reason"]
+                result["challenge_reason"] = self.protection.private_text(challenge["reason"])
                 result["challenged_name"] = conn.execute("SELECT name FROM users WHERE id=?", (challenge["challenged"],)).fetchone()[0]
                 return result
-            result.update(allegation=row["allegation"], remedy=row["remedy"], fallback=FALLBACK)
+            result.update(allegation=self.protection.private_text(row["allegation"]), remedy=row["remedy"], fallback=FALLBACK)
             for field in ("reviewer","respondent"):
                 if row[field]:
                     result[field+"_name"] = conn.execute("SELECT name FROM users WHERE id=?", (row[field],)).fetchone()[0]
             if row["link_kind"] == "discussion" and row["respondent"]:
                 result["respondent_name"] = "Comment author"
             if role != "respondent":
-                result.update({key:row[key] for key in ("concern","requested","link_kind","link_id","evidence")})
+                result.update({key:self.protection.private_text(row[key]) for key in ("concern","requested","link_kind","link_id","evidence")})
             if role == "review":
                 if row["link_kind"] in review.KINDS:
                     result["procedure"] = review.procedure(conn, row)
@@ -271,7 +272,14 @@ class Cases:
                     THEN 'Circle procedure' WHEN actor=? THEN 'Filing party' WHEN actor=? THEN 'Responding party' ELSE 'Reviewer' END AS author_role
                 FROM case_events
                 WHERE case_id=? AND (audience='shared' OR audience=? OR ?='review') ORDER BY id""", (row["filer"],row["respondent"],case,role,role))]
+            for entry in result["timeline"]:
+                entry["body"] = self.protection.private_text(entry["body"])
             return result
+
+    def _review_note(self, note):
+        if len(note.strip()) < 10:
+            raise DomainError("Record the evidence and outcome of the review.")
+        return self.protection.encrypt(note)
 
     def case_step(self, user, case, step, data):
         with self.db.transaction(write=True) as conn:
@@ -295,7 +303,7 @@ class Cases:
                     conn.execute("UPDATE cases SET stage='reviewing' WHERE id=?", (case,))
                     self._event(conn, row, user, "acknowledged", "The reviewer acknowledged the case.")
                 elif step in ("hold", "release"):
-                    review.hold(conn, row, user, step, data.body, self.now())
+                    review.hold(conn, row, user, step, self._review_note(data.body), self.now())
                     self._event(conn, row, user, step, data.body, "review")
                 elif step == "urgency" and stage in ("assigned","reviewing"):
                     if row["category"] == "misuse" and data.urgency != "urgent":
@@ -376,7 +384,7 @@ class Cases:
                     AND party=? AND state='dismissed'""",(case,row["round"],row["reviewer"],user)).fetchone():
                     raise DomainError("This challenge has been heard. You can request independent fallback.",409)
                 conn.execute("INSERT INTO review_challenges VALUES (?,?,?,?,?,NULL,?,?,'pending')",
-                             (uid(),case,row["round"],row["reviewer"],user,data.body,stage))
+                             (uid(),case,row["round"],row["reviewer"],user,self.protection.encrypt(data.body),stage))
                 self._event(conn,row,user,"challenge_filed",data.body,role)
                 self._assign_checker(conn,row,user)
                 return
@@ -444,7 +452,7 @@ class Cases:
         remedy, circle, target = row["remedy"], row["circle_id"], row["link_id"]
         self._valid_remedy(conn,row,remedy)
         if row["link_kind"] in review.KINDS:
-            review.complete(conn,row,user,note,self.now())
+            review.complete(conn,row,user,self._review_note(note),self.now())
         if remedy == "correction":
             if not conn.execute("""SELECT 1 FROM ledger WHERE circle_id=?1 AND reversal_of=?2 UNION ALL SELECT 1 FROM movements m JOIN intents i ON i.id=m.intent WHERE i.circle_id=?1 AND m.parent=?2 AND m.kind IN ('refund','return')""", (circle,target)).fetchone():
                 raise DomainError("Await the separately authorized linked ledger correction.",409)
@@ -453,12 +461,12 @@ class Cases:
                 raise DomainError("Await the applicant's linked request for a fresh vote.",409)
         elif remedy in ("hide","restore") and row["link_kind"]=="discussion":
             conn.execute("""INSERT INTO discussion_moderation(comment_id,case_id,actor,event,reason,created_at)
-                            VALUES (?,?,?,?,?,?)""", (target,row["id"],user,remedy,note,self.now()))
+                            VALUES (?,?,?,?,?,?)""", (target,row["id"],user,remedy,self.protection.encrypt(note),self.now()))
         elif remedy in ("hide","restore"):
             item = self._content(conn,circle,target,visible=False)
             conn.execute("UPDATE content SET visibility=? WHERE id=?", ("hidden" if remedy=="hide" else "visible",target))
             conn.execute("""INSERT INTO content_history(content_id,actor,event,previous_body,reason,created_at,case_id)
-                VALUES (?,?,?,?,?,?,?)""", (target,user,remedy,item["body"],note,self.now(),row["id"]))
+                VALUES (?,?,?,?,?,?,?)""", (target,user,remedy,item["body"],self.protection.encrypt(note),self.now(),row["id"]))
         elif remedy in ("suspend","reinstate"):
             self._restrict(conn,row,remedy)
         conn.execute("UPDATE cases SET stage='closed' WHERE id=?", (row["id"],))

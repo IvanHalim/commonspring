@@ -119,3 +119,15 @@ details{margin:.8rem 0}summary{cursor:pointer;font-weight:650;padding:.3rem 0}
   .period-prompt .btn {width:100%}
   html {scroll-padding-bottom:86px}
 }
+
+/* Agreement deadlines use the viewer's local time and remain legible at phone widths. */
+.period-timeline {list-style:none; padding:0 0 0 16px; margin:16px 0 16px 6px; border-left:2px solid #bfcfb7}
+.period-timeline li {color:#516359; font-size:13px; position:relative; margin:12px 0}
+.period-timeline li::before {content:""; border:2px solid var(--forest); background:#fff; border-radius:50%; width:10px; height:10px; position:absolute; left:-22px; top:4px}
+.period-timeline li.elapsed::before {background:var(--forest)}
+.period-timeline strong {color:var(--forest)}
+.period-view details {margin-top:12px}
+.period-request h3 {margin:12px 0 6px}
+.period-view .panel-pad,.v3-grid .period-summary {overflow-wrap:anywhere}
+.period-view .field input[type=datetime-local] {display:block; width:100%; min-width:0}
+.period-view .field-error:focus {outline:2px solid currentColor; outline-offset:3px}

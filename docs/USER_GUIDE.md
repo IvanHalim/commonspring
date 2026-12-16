@@ -1,6 +1,6 @@
 # Using Commonspring
 
-Use fictional people, evidence and test funds only. **Agreements** opens dated periods with their own balances, requests and payment reviews. **Overview**, the main **Requests** link and **Ledger** show the founding shared fund. Choose the intended period before entering any amount.
+Use fictional people, evidence and test funds only. **Agreements** opens dated periods with their own balances, requests and payment reviews. **Overview**, the main **Requests** link and **Ledger** show the founding shared fund. Choose the intended period before entering any amount. The fixed simulation pilot opens **Agreements** directly and omits the founding fund links.
 
 ## Join a circle
 
@@ -14,55 +14,97 @@ A founder chooses **Create a circle**, enters the purpose and fixed voting and f
 
 Open **Account security**, enter the current password, and choose **Set up authenticator**. Add the setup key to an authenticator, then enter its six-digit code and password. Save the eight one-use recovery codes in separate protected storage. A fresh successful MFA login or explicit step-up lasts five minutes for sensitive operations. Once an OTP has been used, wait for the next code. To recover, use the sign-in form’s recovery option with your password and unused recovery code. Re-enroll before financial actions. Change a suspected exposed password, inspect your sessions, and revoke unfamiliar sessions.
 
+If you lose the authenticator and all recovery codes, contact the assigned independent recovery custodians. Each must verify identity separately. Where configured, custodians use **Account security → Independent identity check**, share only the review ID between them and deliver different one-use fragments directly to you. Enter the first and second fragments together without spaces as your recovery code, with your existing password, within ten minutes of the second check. Re-enroll after recovery. Without the required independent checks and assignments there is no administrator override.
+
 In **Governance**, any active accepting member may propose another member for appointment, removal or replacement. Give a reason. After one day of notice, the frozen non-conflicted roster has three days to vote. Finalize after the published close. At least two affirmative votes and two thirds of the original eligible roster must support the change. Nobody can nominate themselves. Active case reviewers must finish or recuse before taking fund authority. Existing stewards cannot use the historical endorsement route to add an approver. Member ballots can replace a missing steward. Spending waits while fewer than two eligible stewards remain.
 
-## Draft and accept a period
+## Choose a dated agreement
 
-Open **Agreements** in the selected circle. Each period starts with zero funds. Depositing in one period never funds another. A new demo includes a completed **Fictional example** so all six members can try the optional veto. Use separate profiles for the six sign-ins or sign out between people. Refresh after someone else acts.
+Open **Agreements** in the selected circle. A new demo starts without a dated period. Sign in as Maya to draft one. Refresh after each person acts and use separate browser profiles, or sign out between accounts. If you have enrolled an authenticator, use the sign-in form with **Authenticator or recovery code**. Inside an agreement, **Verify my authenticator** renews the five-minute proof. Confirm the action again after verification. Authentication alone never submits a pledge or other pending instruction.
 
-Once enrolled, use the full sign-in form with **Authenticator or recovery code**. If a sensitive action times out, select **Verify my authenticator**, enter your password and a fresh code, and confirm the action again. Authentication alone never submits your pending form.
+| Arrangement | Effect of a period deposit | How support works |
+| --- | --- | --- |
+| Shared commitments | The net amount belongs to you and is committed until the term ends. | An approved grant can use your fixed share. You can also give separately from free funds. |
+| Personal balances | The entire net amount stays free. | You choose your own withdrawal or voluntary gift. Giving zero is allowed. No collective deduction applies. |
+| Hybrid | The agreed percentage stays free, rounded down to whole rupiah. The rest is committed. Both parts belong to you. | Only the committed part can fund collective deductions. Free funds can fund voluntary gifts or your own needs. |
 
-1. As a steward, choose **Draft an agreement**. Select **Shared mutual aid** for non-refundable donations and voted grants, **Personal balances** for individual withdrawals and voluntary gifts, or **Hybrid** to split each deposit. Enter the hybrid personal percentage explicitly. The personal amount rounds down to whole rupiah and the remainder goes to the shared fund.
-2. For the demo, have Maya choose Hybrid with 80% personal, zero monthly obligation, zero protected reserve and the optional veto enabled. Leave the start blank to begin on activation. Check the UTC end, deadlines, grant cap, quorum and approval threshold. Choose **Create draft**.
-3. Before final review, Arif can select **Commit my veto**. A commitment excludes use elsewhere. **Keep my veto uncommitted** leaves ordinary voting rights intact. **Withdraw commitment** before activation requires a new final review.
-4. Maya selects **Finalize for acceptance**. At least three active circle members are needed. Each member, including Maya, opens **Review agreement**, reads the rules and checks the roster and commitment count. In this example six members see one committed veto. Each selects **Accept agreement** for the same version. A revised proposal needs new acceptances.
-5. Maya chooses **Activate agreement** before the proposal expires and by any scheduled start. A proposal lasts up to seven days. A new circle member can later select **Join this period** under its existing rules. They add no new veto.
+**Voting no or skipping a vote still allows a deduction from committed funds.** Shared and hybrid participants have one personal opt-out for the entire contract. It exempts only their own positive share of one request. It cannot stop the rest of a grant. Over four requests this can cover one in four. Over forty, it covers one in forty.
 
-## Try a hybrid request
+### Review and activate
 
-Open **Agreements → Open agreement** for the active Hybrid period. Use the tabs inside that agreement for the following steps.
+1. A steward selects **Draft an agreement**. Choose the arrangement and, for Hybrid, enter a personal percentage. Enter start and end in UTC or leave the start blank to start on activation. In a configured pilot, the model and dates are fixed. Review the displayed financial limits.
+2. Agree on any monthly amount, reserve, grant cap, cooldown and frequency limit. Check the hours to vote, the opt-out hours after the vote, quorum and approval threshold. A large-grant threshold of zero disables the longer vote. Enable the emergency procedure only if the circle wants independent urgent review. Select **Create draft**.
+3. Check the roster, the example and all terms, then **Finalize for acceptance**. Each original member, including the proposing steward, must open **Review agreement** and choose **Accept agreement** on the same version. A new version requires fresh acceptance.
+4. A steward chooses **Activate agreement** before the proposal expires and by the scheduled start. An invitation alone does not accept a period. A later member can choose **Join this period** and participates in future assessments only.
 
-1. Sari opens **Funds and payments**, enters 1000001, reviews the split and chooses **Record simulated deposit**. The receipt shows Rp800,000 personal, Rp200,001 shared and no fee. Only confirmed receipts create available funds. The original split and current available balance can differ after spending.
-2. Ben opens **Ask for support**. Enter a category, expense month and a safe summary. Put a fictional supporting statement or alternative evidence in the private field. Enter a target of 500000, personal funding of zero and a shared grant of 200000. Select partial payment and enter a useful minimum of 300000. Leave enough time after verification for both the vote and any veto window before the deadline and period end. Select **Save request** to submit or choose the private draft option first. A draft can be submitted later in **Requests**.
-3. In **Requests**, an independent steward such as Maya selects **Read private evidence**. Check purpose, amount, month and any urgent exception. Give a reason and select **Record assessment** to verify, request more information, deny or recuse. An applicant can **Add private evidence**. Ordinary donors see the summary. A check cannot establish that evidence is genuine.
-4. Sari enters a total pledge of 300000, checks the remaining balance and selects **Confirm pledge**. This reserves Rp300,000 and leaves Rp500,000 available. Giving is optional. A new pledge replaces the previous amount. Enter zero to decline or withdraw before funding is finalized.
-5. Eligible members other than Ben select **Record ballot** for the shared grant. Arif votes no and four others vote yes. Abstentions count toward quorum. Choose **Close vote** when all have voted or the window ends. At 75% required approval, four of five passes provisionally. With vetoes enabled, observe the displayed deadline. A shorter window applies only when agreed and independently verified.
-6. During that window Arif can open **Consider blocking this grant**, give a private explanation and select **Exercise absolute veto**. One valid exercise consumes the veto and permanently blocks this shared grant. Sari’s gift still covers Ben’s accepted minimum. Without enough remaining funding, a payout cannot proceed.
-7. Ben checks the amount and destination and selects **Finalize funding**. In **Funds and payments**, Maya and Nadia separately check the exact payment and select **Authorize payout**. The second eligible steward’s approval executes the simulated Rp300,000 payout. A beneficiary cannot sign their own payment. The shared fund still has Rp200,001.
+Archived periods display the original rules for reference. Their old shared gifts stay communal. Archived actions are unavailable and nothing from an old agreement automatically funds a new one.
 
-Personal funding can cover some or all of a request. A fully self-funded withdrawal stays private and requires no member vote. A gift-only request also needs no vote. The agreed request limit, if enabled, allows two ordinary submissions per rolling 30 days. Self-only withdrawals and disputes are exempt. Keep one open support request per category and expense month. For unchanged repeats after majority rejection, observe the displayed cooldown. Explain any urgent exception in private evidence.
+## Fund your agreement
 
-### Review or stop a payment
+Under **Agreements → Open agreement → Funds and payments**, check the circle, version and end date.
 
-The applicant can cancel an open request or use **Cancel payment** while an order is still eligible. A stale order needs cancellation and fresh authorization. An uncertain outcome keeps funds reserved. Check the original order and avoid resubmitting. Use **Older** and **Newer** to page through receipts, commitments and payment reviews.
+- **Record simulated deposit** confirms a receipt and applies the agreed split. An 80% personal hybrid deposit of Rp500,001 leaves Rp400,000 free and Rp100,001 committed. Check gross, fee, net and both parts under **My receipts**. Pending receipts are unavailable.
+- **Top up without committing** creates free personal funds in a shared or hybrid period. A personal-only deposit already does this.
+- **Commit existing wallet funds** moves the amount you specify from your free funds into this agreement. It uses eligible free money here first, then free money from other current-policy periods in order of expiry. Check the exact amount and destination before confirming. Committed or reserved funds cannot be used again.
+- **My balance** includes committed and uncommitted money. The reserved amounts are already included in the balances, and in-flight money is included in reservations. **My wallet across agreements** includes the current period and lists up to 20 of your largest outstanding commitments. **Circle commitments** combines only committed amounts in this period. Availability for new grants excludes reservations and the protected amount.
 
-In provider test mode, use **Manage test destinations** to save a synthetic destination for independent steward review. Former members can set a settlement destination on the period itself when eligible. The second approval queues a test transfer. A worker still needs to reconcile and confirm it. A provider fee above the agreed allowance blocks payout. See [payment rules](MONEY.md).
+### A ten-person example
+
+Ten deposits of Rp100,000 under shared commitments provide Rp1,000,000. A verified Rp200,000 grant assigns Rp20,000 to everyone, including the applicant. If approved and fully paid, all ten have Rp80,000 left. The applicant receives Rp200,000, including Rp20,000 of their own money, for net help of Rp180,000.
+
+With one valid exemption, the nine other shares still total Rp180,000. If the minimum allows this amount, the applicant can receive Rp180,000 including their own Rp20,000. At closure, with no other activity, the exempt member regains access to Rp100,000 and the other nine to Rp80,000 each. A minimum of Rp200,000 requires a separate Rp20,000 gift before funding and payment authorization close.
+
+## Submit, verify and decide
+
+1. In **Ask for support** select the category and expense month. Enter a safe summary and separate fictional evidence or alternative statement. Set target, funding sources and funding deadline. If a smaller amount would help, select partial payment and give a minimum. Otherwise the full target is required. **Save request** can submit for verification or save privately as a draft.
+2. An independent steward in **Requests** uses **Read private evidence**, checks the expense and any emergency, then **Record assessment** to verify, ask for more information, deny or recuse. An applicant can **Add private evidence**. If the purpose, amount or beneficiary changes, a new proposal and fresh approvals are necessary.
+3. Verification opens the vote and fixes the funding roster, proposed shares, electorate and deadlines. The page shows dates in your browser’s timezone. Each share is capped at the equal baseline and eligible available funds. A remainder of a few rupiah goes in stable member ID order. An insufficient balance creates a gap, never debt or higher deductions for others.
+4. Eligible members select **My private ballot → Record ballot**. They can change it until the published close. The applicant cannot vote. The default is seven elapsed days, or fourteen for large grants if selected. A verified emergency uses 48 hours only under the accepted urgent procedure. There is no early close when everyone has voted.
+5. The default quorum is half the frozen voters rounded up, counting explicit yes and no only. At least 75% of those votes must say yes, including at least one yes. With nine eligible voters, four yes and one no passes. Three yes and two no fails. Three yes alone expires without quorum. Abstentions and missing responses remain distinct. No-quorum expiry has no rejection cooldown.
+6. To exempt your own positive share, choose **Opt out of my share** during the vote or before the displayed opt-out deadline. No particular vote is required. The applicant cannot use this on their own request. Names of voters, donors and exempt members are private, though a small circle may infer choices from totals.
+
+| Opt-out display | Meaning |
+| --- | --- |
+| 1 available | You can reserve the allowance for one eligible assessment. |
+| Reserved for this request | Your share is exempt. You cannot reserve the allowance elsewhere while this outcome is pending. |
+| Used | A payment settled with you exempt. A later return does not restore the allowance. |
+| Expired | The period or your financial participation has ended. |
+
+If no money is paid and the request is conclusively cancelled, rejected or expires unfunded, the allowance becomes available only within the same continuing contract. An uncertain payment keeps it reserved.
+
+## Cover a gap and finalize
+
+The default opt-out deadline is 48 hours after the scheduled vote close, or 12 hours after a verified urgent vote. Leave at least one more hour for payment authorization in the funding window, and more time in practice for verification, gifts and two stewards. The deadline must fit inside the period. The server rejects late votes and exemptions even if a page has stayed open.
+
+For example, in a six-person hybrid demo, each participant can deposit Rp500,001 as above. Ben requests a Rp120,000 grant. One member opts out, leaving Rp100,000 fundable. If Ben requires all Rp120,000, a willing member with Rp20,000 free in this period can enter **My total pledge** and select **Confirm pledge**. The preview shows what remains personally available. A replacement changes the total gift, and entering zero withdraws it until funding is finalized. A separate gift never changes a baseline share. If the minimum is missed the unsent plan expires and eligible reservations are released.
+
+After the opt-out deadline, Ben reviews the exact sources, amount, minimum and destination and chooses **Finalize funding**. In simulation a bank payout leaves the app or a personal wallet receipt becomes free money. The circle’s remaining commitment falls by the collective amount actually paid. In **Funds and payments**, two current stewards other than Ben independently inspect and **Authorize payout**. The second approval completes a simulation payment. The disconnected provider fixture requires subsequent settlement evidence. A missing sponsor fee allowance blocks new payments. Members have zero payout fee liability.
+
+A private, entirely self-funded request needs verification but no ballot. In Shared, choose the option to use only your free personal balance. In Personal or Hybrid, assign the entire target to your own balance. Gift-only support also needs no ballot. If the optional request cap is enabled, two ordinary submissions are allowed per rolling 30 days. Private self-withdrawals and disputes are exempt. Keep one active community request per expense category and month. Use private review for mistaken linkage, additional evidence, emergencies or a contested cooldown.
+
+### A stopped or uncertain payment
+
+The applicant can cancel an open request or select **Cancel payment** on an eligible unsent order. A change to the destination or payment authority may make an order stale. Check and reauthorize any replacement. Once submitted, keep the original payment reference and contact the reconciliation operator. Never send a second instruction just because the first is uncertain. Use **Older** and **Newer** to page through personal records.
+
+Provider tests require a supported account and independently reviewed synthetic destination. **Manage test destinations** is available to eligible members. Former members can set a settlement destination on the agreement when eligible. Unsupported provider capabilities block agreement activity. See [payment rules](MONEY.md).
 
 ## Resolve a period dispute
 
-On the agreement or submitted request select **Open a private dispute**. Describe the rule or action, provide a confidential supporting statement and request a remedy. For your own compromised ballot or veto choose **Suspected financial misuse** and leave the respondent blank. Follow **Cases** for the timeline, assignment and appeal. The target for these linked disputes is two UTC weekdays or four hours if urgent. Filing uses no veto and creates no automatic payment hold.
+On the affected agreement or request choose **Open a private dispute**. Give the procedure at issue, confidential supporting material and requested remedy. For your own compromised ballot choose **Suspected financial misuse** and leave the respondent blank. Follow **Cases** for the timeline and appeal. The target is two UTC weekdays or four hours if urgent. Filing does not stop deadlines or place a payment hold.
 
-The assigned independent reviewer can inspect permitted evidence, acknowledge the case, and give a reason to **Place a payment hold** or **Release a payment hold** on a linked request. A procedural error can permit a fresh application. Correcting a compromised ballot or veto requires the holder’s own misuse report. A veto can also be invalid if the underlying award is proven ineligible. Reviewers cannot overturn a valid veto because they disagree with it. If all reviewers are conflicted, the case can remain unresolved. See **Review, remedies and appeal** below.
+An independent assigned reviewer can inspect authorized evidence, acknowledge, and record a documented **Place a payment hold** or **Release a payment hold** decision. Correcting an unsettled compromised ballot requires the voter’s own misuse report. A procedural error can permit a new application. Ordinary disagreement cannot invalidate a valid result. When every reviewer is conflicted the case may remain unresolved. See **Review, remedies and appeal** below.
 
-## Meet obligations, renew or settle
+## Adjustment, departure, release and renewal
 
-In **Obligations → Month by month**, inspect each full participating UTC month. For a required amount, use **Request adjustment** with a private reason and a lower amount, or zero for a pause. A different steward must approve before the period ends. Meeting all requirements, including approved adjustments, for a qualifying completed calendar year can earn one veto. Overlapping time counts once. You can hold one unspent veto. A larger deposit or contribution points cannot buy another.
+Under **Obligations → Month by month** inspect each full participating UTC month. For a required amount use **Request adjustment** with a lower amount, or zero for a pause, and a private reason. A different steward must approve it before the period ends.
 
-**Consent to early termination** requires all active participants. Leaving individually disables use of your committed veto but keeps it reserved. Unused commitments are released when the period closes. A steward can use **Draft a new period** for renewal. Everyone reviews and accepts the new period separately. See [agreement examples and eligibility](TERMS.md).
+Leaving the circle alone keeps prior financial obligations in place. For hardship or agreed termination, open the agreement, choose **Request early exit** and follow the independent review there. Approval releases unused funds subject to outstanding obligations. To end the entire agreement early each active participant must choose **Consent to early termination**.
 
-After the period ends or you leave, check **Funds and payments** for available personal funds. A former member opens **Cases → Agreements and settlement → Open agreement** first. Enter the amount and choose **Request settlement**. Two eligible stewards authorize it without a hardship application. In the example Sari can settle her remaining Rp500,000. Paid gifts and shared donations stay spent or shared.
+At expiry check **Funds and payments → Release at the end of this period**. Your own remaining funds become personally available. Review any amount held, reason, responsible role and review date. Use the private dispute route if a hold is wrong or overdue. For a withdrawal enter a **Personal settlement** amount and **Request settlement**. The destination and two signatures still matter. No hardship application or community ballot is required. After leaving, open **Cases → Agreements and settlement → Open agreement**. Paid aid stays a grant. A steward can **Draft a new period** with fresh consent and explicit funding.
 
 ## Contribute and decide in the founding shared fund
+
+This separate charter uses irrevocable donations. A configured single-agreement pilot blocks founding fund activity.
 
 1. Choose **Contribute** on Overview. The confirmation records a whole-rupiah simulation. The monthly guide is voluntary. Missing it does not affect eligibility.
 2. Choose **Request help**. Every active member can read the summary. Use the private field for information intended for current stewards and the applicant. The name-sharing choice applies to the shared request and applicant discussion.
@@ -104,7 +146,7 @@ After leaving or suspension, sign in and open **Cases** to read your cases, resp
 
 ## Refresh, simulate and back up
 
-Use the refresh control to see another account’s changes. Stewards may send one in-app contribution reminder per circle per day. **Simulator** models missed contributions and a shared shock, with exact monthly balances and unmet needs. Select **Compare arrangements**, choose a seed and run **Compare scenarios** for fifteen comparisons. Open an outcome to see the distribution and median eligibility time. Read the synthetic assumptions before interpreting differences. Neither simulator writes fund entries. For a consistent local backup, follow the migration guide. [Backup and recovery](MIGRATIONS.md)
+Use the refresh control to see another account’s changes. **Notifications** shows in-app notices. Queued, delivered or failed describes the local delivery test, never confirmed external receipt. Follow the published deadlines even if you missed a reminder. Stewards may send one in-app contribution reminder per circle per day. **Simulator** models missed contributions and a shared shock, with exact monthly balances and unmet needs. Select **Compare arrangements**, choose a seed and run **Compare scenarios** for fifteen comparisons. Open an outcome to see distributions, member deductions, unresolved holds, fees and releases. Read the synthetic assumptions before interpreting differences. Neither simulator writes fund entries. For a consistent local backup, follow the migration guide. [Backup and recovery](MIGRATIONS.md)
 
 ## Founding fund test payments and private participation
 

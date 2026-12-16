@@ -62,15 +62,19 @@ class AgreementComparison(unittest.TestCase):
         self.assertEqual(len(result["items"]),15)
         money = {r["paid"]+r["unused"]+r["reserved"] for r in result["items"]}
         self.assertEqual(len(money),1)
-        self.assertEqual(len({r["requested"] for r in result["items"]}),1)
+        for scenario in {r["scenario"] for r in result["items"]}:
+            self.assertEqual(len({r["requested"] for r in result["items"] if r["scenario"]==scenario}),1)
         for r in result["items"]:
             self.assertEqual(r["paid"],sum(r["distribution"]))
             self.assertEqual(r["paid"],r["gifts"]+r["shared"]+r["own"])
             self.assertEqual(r["recommitted"],0)
-            self.assertEqual(r["blocked"]+r["released_at_renewal"],3 if r["veto"] else 0)
+            self.assertEqual(sum(r["deductions"]),r["paid"])
+            self.assertEqual(sum(r["remaining_claims"]),r["unused"])
+            self.assertEqual(r["unmet"],r["requested"]-r["paid"])
             if r["arrangement"]=="personal":
-                self.assertEqual(r["shared"]+r["no_quorum"]+r["blocked"]+r["rejected"],0)
-            if r["scenario"]=="Repeated obstruction" and r["veto"]:
-                self.assertEqual(r["blocked"],3)
-                if r["arrangement"]=="hybrid":
-                    self.assertGreater(r["events"][0]["paid"],0)
+                self.assertEqual(r["shared"]+r["no_quorum"]+r["opt_outs"]+r["rejected"],0)
+            if r["arrangement"]=="shared" and r["requests"] in (4,40):
+                self.assertEqual(r["protection_pct"],100/r["requests"])
+                self.assertGreaterEqual(r["opt_outs"],3)
+                self.assertEqual(r["declined_attempts"],1)
+        self.assertTrue(any(r["reserved"] and r["pending_opt_outs"] for r in result["items"]))

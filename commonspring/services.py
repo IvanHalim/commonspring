@@ -75,6 +75,9 @@ class Service(Authority, Community, Cases, Governance):
     def create_session(self, user_id, verified=False, check_factor=False, credential=None):
         token, csrf = random_token(), random_token()
         with self.db.transaction(write=True) as conn:
+            if isinstance(credential, tuple):
+                credential, proof = credential
+                self.protection.check_factor(conn,user_id,proof)
             if credential and conn.execute("SELECT password_hash FROM users WHERE id=?",(user_id,)).fetchone()[0]!=credential:
                 raise DomainError("Credentials changed. Sign in again.",401)
             if check_factor and bool(conn.execute("SELECT 1 FROM factors WHERE user_id=? AND active",(user_id,)).fetchone())!=verified:
@@ -162,6 +165,8 @@ class Service(Authority, Community, Cases, Governance):
     def create_circle(self, user_id, data):
         circle_id = uid()
         with self.db.transaction(write=True) as conn:
+            from .limits import exclude_founding
+            exclude_founding(conn)
             conn.execute("INSERT INTO circles VALUES (?,?,?,?,?,?,?,?,?,?,?)", (
                 circle_id, data.name, data.description, data.monthly_contribution,
                 data.reserve_floor, data.request_cap, data.quorum_pct, data.approval_pct,
@@ -212,6 +217,9 @@ class Service(Authority, Community, Cases, Governance):
             count = conn.execute("SELECT COUNT(*) FROM memberships m WHERE circle_id=? AND (active=1 OR EXISTS (SELECT 1 FROM restrictions r WHERE r.circle_id=m.circle_id AND r.user_id=m.user_id))", (circle["id"],)).fetchone()[0]
             if count >= circle["member_cap"]:
                 raise DomainError("This circle has reached its member limit.", 409)
+            if conn.execute("PRAGMA user_version").fetchone()[0] >= 5:
+                from .limits import check_roster
+                check_roster(conn,count+1)
             # Rejoining starts a new membership period and never restores stewardship.
             conn.execute("""INSERT INTO memberships VALUES (?,?,'member',1,?,?)
                 ON CONFLICT(circle_id,user_id) DO UPDATE SET active=1,role='member',
@@ -255,6 +263,8 @@ class Service(Authority, Community, Cases, Governance):
         if type(amount) is not int or not 0 < amount <= 1_000_000_000_000:
             raise DomainError("Contribution must be a positive whole rupiah amount.")
         with self.db.transaction(write=True) as conn:
+            from .limits import exclude_founding
+            exclude_founding(conn)
             self._access(conn, user_id, circle_id)
             old = conn.execute("SELECT * FROM ledger WHERE circle_id=? AND actor_id=? AND reference=?", (circle_id, user_id, reference)).fetchone()
             if old:
@@ -269,6 +279,8 @@ class Service(Authority, Community, Cases, Governance):
 
     def create_request(self, user_id, circle_id, data):
         with self.db.transaction(write=True) as conn:
+            from .limits import exclude_founding
+            exclude_founding(conn)
             circle = self._access(conn, user_id, circle_id)
             policy = self.policy(conn,circle_id)
             if policy["version"] and not conn.execute("SELECT 1 FROM policy_consents WHERE circle_id=? AND member=? AND version=?", (circle_id,user_id,policy["version"])).fetchone():
@@ -416,11 +428,14 @@ class Service(Authority, Community, Cases, Governance):
 
     def notifications(self, user_id):
         with self.db.transaction() as conn:
-            rows = conn.execute("""SELECT n.* FROM notifications n JOIN memberships m ON
+            rows = conn.execute("""SELECT n.*,d.state AS delivery_state FROM notifications n
+                LEFT JOIN deliveries d ON d.id=n.id JOIN memberships m ON
                 m.circle_id=n.circle_id AND m.user_id=n.user_id
                 LEFT JOIN cases c ON c.id=n.case_id LEFT JOIN requests r ON r.id=n.request_id
                 WHERE n.user_id=? AND (
-                (n.case_id IS NULL AND m.active=1 AND (n.message!='A private clarification was added.'
+                (n.term_id IS NOT NULL AND EXISTS (SELECT 1 FROM participants p
+                      WHERE p.term=n.term_id AND p.user_id=n.user_id))
+                OR (n.case_id IS NULL AND m.active=1 AND (n.message!='A private clarification was added.'
                     OR m.role='steward' OR r.applicant_id=m.user_id)
                     AND (n.operation IS NULL OR (n.operation='correction' AND m.role='steward')
                          OR (n.operation='reconsideration' AND r.applicant_id=m.user_id)))
@@ -533,6 +548,8 @@ class Service(Authority, Community, Cases, Governance):
                 data["audit"].append(item)
             month = datetime.fromtimestamp(self.now(), timezone.utc).strftime("%Y-%m")
             data["my_monthly_contribution"] = conn.execute("SELECT COALESCE(SUM(remaining),0) FROM source_contributions WHERE NOT EXISTS (SELECT 1 FROM term_receipts r WHERE r.id=source_contributions.id) AND member=? AND circle_id=? AND period=?",(user_id,circle_id,month)).fetchone()[0]
+            data["pilot"] = bool(conn.execute("PRAGMA user_version").fetchone()[0] >= 5 and
+                                 conn.execute("SELECT 1 FROM pilot_limits WHERE circle=?", (circle_id,)).fetchone())
             data["mode"] = self.db.mode
             data["server_time"] = self.now()
             return data

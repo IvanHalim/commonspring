@@ -129,6 +129,7 @@ def create_app(database_path=None, demo=False, clock=None, secure_cookie=False, 
             supplied = request.headers.get("X-CSRF-Token", "")
             if not supplied.isascii() or not hmac.compare_digest(supplied, session["csrf_token"]):
                 raise DomainError("Your session needs refreshing. Reload the page and try again.", 403)
+        service.protection.guard(session["user"]["id"], request.cookies[COOKIE])
         return session["user"]
 
     def sensitive(request: Request,user=Depends(auth)):
@@ -167,7 +168,9 @@ def create_app(database_path=None, demo=False, clock=None, secure_cookie=False, 
         if enrolled:
             if not data.code:
                 raise DomainError("Enter your authenticator code or use a recovery code.",401)
-            service.protection.verify(user["id"],data.code,recovery=data.recovery)
+            proof = service.protection.verify(user["id"],data.code,recovery=data.recovery,bind=True)
+            if not data.recovery:
+                credential = (credential, proof["factor"])
         return signed_in(user,request.cookies.get(COOKIE),verified=enrolled and not data.recovery,credential=credential)
 
     @app.get("/api/me")
@@ -316,6 +319,8 @@ def create_app(database_path=None, demo=False, clock=None, secure_cookie=False, 
     terms.add_routes(app,service,payments,auth,sensitive)
     add_routes(app, service, auth, sensitive)
     add_release_routes(app,service,payments,recon,auth,sensitive,COOKIE)
+    from .operations import add_routes as add_operations
+    add_operations(app,service,payments,recon,sensitive)
 
     @app.get("/", include_in_schema=False)
     def index():

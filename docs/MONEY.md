@@ -1,69 +1,76 @@
-# Agreement money and settlement
+# Ownership and settlement in v0.5
 
-Each period starts with zero assets. Its accepted version fixes ownership and reserve rules. An old charter and the new period can coexist. A payment must use the intended agreement. Depositing in the original charter still makes a shared gift. Ending an agreement or renewing it cannot convert that gift into a personal claim.
-
-## Money movement
+An agreement starts empty. A new agreement requires new consent. Historical shared gifts retain their original treatment. No migration or renewal gives a member a claim on those funds.
 
 ```mermaid
-flowchart TB
-    A[Pending receipt] --> B{Confirmed?}
-    B -->|No| C[Unavailable]
-    B -->|Yes| D[Gross less evidenced collection fee]
-    D --> E[Personal part for that owner]
-    D --> F[Shared remainder for that period]
-    E --> G[Self withdrawal or exit settlement]
-    E --> H[Voluntary gift]
-    F --> I[Protected reserve]
-    F --> J[Reserved shared grant]
-    G --> K[Reserved sources]
-    H --> K
-    J --> K
-    K -->|Safe cancellation| L[Return each reservation to its source]
-    K --> M[One finalized payout]
-    M --> N[Submitted or uncertain]
-    N -->|Confirmed| O[Debit each source once]
-    O -->|Verified return| P[Credit original sources]
+flowchart TD
+    A[Pending receipt] -->|Product and settled statement agree| B[Gross less collection fee]
+    B -->|Wallet top-up or personal fraction| C[Free owner balance]
+    B -->|Agreed collective fraction| D[Owner commitment in one term]
+    C -->|Explicit amount| D
+    C -->|Gift or private withdrawal| E[Personal reservation]
+    D -->|Frozen equal assessment| F[Grant reservation]
+    F -->|Exemption or expired unsent grant| D
+    D -->|Expiry or reviewed early exit| C
+    E --> G[One instruction with exact sources]
+    F --> G
+    G -->|Two approvals| H[Submitted or uncertain]
+    H -->|Confirmed| I[Debit exact sources]
+    I -->|Simulated wallet delivery| J[Recipient free balance]
+    I -->|External payout| K[Funds leave custody]
+    K -->|Verified return| L[Credit original owners and classifications]
+    H -->|Conclusive failure| M[Clear holds against original sources]
 ```
 
-A pending deposit has no spending power. A confirmed simulation deposit posts immediately. A provider receipt needs verified product status and matching settled statement evidence. A callback by itself does neither. Gross principal counts toward accepted obligations, dated by the confirmed payment instant. Any reviewed refund reduces remaining principal for that date. All financial history stays in its bound simulation or provider database. A disputed earning record is handled by the [term procedures](TERMS.md).
+## Reading a balance
 
-For gross receipt G, identified collection fee F and accepted personal percentage P, the split uses whole rupiah.
+Every amount is a whole rupiah. A title is a member's recorded claim in an agreement. It says nothing about legal segregation at a provider. Each confirmed net receipt credits the named owner. A general wallet top-up leaves the entire amount free. The combined agreement deposit uses the accepted percentage and records the individual commitment in the same transaction.
 
 ```text
-net = max(0, G − F)
-personal = floor(net × P / 100)
-shared = net − personal
+net = max(0, gross − evidenced collection charges)
+personal = floor(net × accepted personal percentage / 100)
+committed = net − personal
 ```
 
-Shared aid uses P = 0. Personal balances use P = 100. Hybrid requires a choice from 1 through 99. At the illustrative 80%, Rp1,001 net becomes Rp800 personal and Rp201 shared. Any fee in excess of principal creates a visible shortfall and a block. A partial refund applies the original split to the smaller remaining net principal. The journal posts only the difference, avoiding repeated rounding deductions. A retained fee after a full refund remains an unresolved discrepancy.
+A shared agreement commits the full net receipt. A personal agreement keeps it free. In an 80% personal hybrid agreement Rp1,001 net leaves Rp800 free and commits Rp201. A refund recomputes the split at the remaining net principal and posts only the difference, preserving rounding across partial refunds. A retained charge exceeding remaining principal creates a separate discrepancy. Where funds have already been spent, moved or reserved, suspend affected spending and investigate a shortfall. Never finance it from another owner.
 
-## Available and committed funds
+`ownership_entries` records the event, source receipt or transfer, owner, term, cash delta and change in committed amount. Fixed entries feed `ownership_totals` in the same SQLite transaction. A pure commitment or release has zero cash delta. A commitment across agreements first moves the same owner's free funds in paired equal and opposite entries, preferring the target period and then earliest term end and immutable term ID. The former term retains a history of the movement. No free balance moves on a vote. Gifts and withdrawals use free funds in the selected period.
 
-| Source | Available amount | Who can reserve |
-| --- | --- | --- |
-| Personal | Confirmed net personal allocations plus linked corrections less completed gifts, withdrawals and outstanding reservations | The owner, in that period |
-| Shared | Shared net allocations plus linked corrections less completed grants, outstanding reservations and the agreed reserve floor | A passing ballot within the grant rules |
-| Exit | Same calculation as personal, including existing reservations | The exiting owner or an owner in a closed period |
+| Quantity | Calculation |
+| --- | --- |
+| Owner total in this period | Sum of the owner's cash deltas. Includes held amounts. |
+| Committed | Sum of the owner's commitment deltas. Includes reserved grants. |
+| Personally available | Owner total less committed and outstanding personal allocations. |
+| Commitment available to assess | Committed less outstanding grant allocations, subject to the circle reserve. |
+| Circle remaining | Sum of current committed amounts, including holds and any protected reserve. |
+| Circle available | Remaining commitments less all outstanding grant allocations and the reserve floor, bounded below by zero. |
+| In flight | Submitted or uncertain allocations. This is a subset of held money. |
 
-For example, after a Rp1,000,000 personal deposit, a paid Rp300,000 gift and a paid Rp200,000 withdrawal, Rp500,000 is available. Reserving a new Rp200,000 gift leaves Rp300,000 available. A beneficiary can receive more than their lifetime deposits. A disbursed payment goes to their destination and creates no second balance.
+For a solvent owner, free personal funds, available commitments, unsent reservations and in-flight amounts sum to the owner's total. Settled bank payments leave custody. A simulated tracked-wallet payment debits its original owners and credits the recipient's free balance once. That receipt does not replenish collective capacity. Pending deposits have zero spending power. The verified receipt amount, fee and net remain visible on the owner's paginated funding view.
 
-The append-only ownership entries identify the originating receipt or order, financial event, source, period and amount. The period identifies the circle and version. Indexed totals update in the same transaction. An allocation retains its owner, purpose, age and amount through reservation, finalization and disbursement. Released allocations stay in history. Active reservations count once, including when a payment is uncertain. Reserving a grant cannot consume the protected floor. SQLite serializes commands under an immediate write lock and also checks target and source sufficiency at insertion.
+## Opening, reserving and paying
 
-## From pledge to payment
+- Independent verification freezes the funding roster, including the applicant. Divide the grant by the number of eligible participants. In ascending immutable user ID order, give the first remainder-many participants one more rupiah. Record each ordinal, baseline and actual proposed deduction. Cap the proposal at the owner's available commitment and the remaining spendable pool above the reserve in that same order. No later member, departure, ballot or additional deposit reprices the assessment.
+- A reserved grant uses only that person's commitment. Negative and missing ballots have no direct financial effect. A positive share can be exempted once per contract, except on one's own request. The allowance remains reserved until conclusive cancellation or settlement. A return leaves it spent. If a payment fails before any aid is paid, restore the allowance only within its original eligible period.
+- A member can pledge a separate voluntary amount, including zero, from their personal balance. A second instruction replaces their previous pledge only if the entire replacement is affordable and within target. The applicant finalizes after the decision and opt-out window, while funding is open and the minimum is met. A stale amount or destination requires review.
+- Two current stewards other than the beneficiary sign the digest of the environment, account, agreement and policy, transfer, recipient, request, IDR, exact allocations, destination type and version, sponsor and allowance. Authentication changes, lost authority, an unreviewed destination or a safety hold can stop dispatch. Recipient cancellation is possible only before submission. SQLite serializes checks and reservations. SQL constraints preserve immutable terms, instructions and financial history.
+- For ten commitments of Rp100,000, a Rp200,000 assessment assigns Rp20,000 to each. A full payment leaves Rp80,000 each. If one other member opts out, payment of Rp180,000 includes Rp20,000 from the recipient and Rp160,000 from others. The exempt owner keeps Rp100,000. Nine commitments of Rp80,000 remain. With a Rp200,000 minimum, wait for a separately authorized Rp20,000 gift or expire the request.
+- An ordinary departure ends social access. An approved early release or expiry unlocks the unused amount into that owner's personal balance. Previously assessed obligations remain exact. A payment review can block dispatch through its deadline. An expired unsent order releases its sources. A submitted instruction retains only its own sources until the operator obtains conclusive evidence. The member sees the held amount and review role, with escalation due within 24 hours of claim. After conclusive failure release the cleared remainder. A verified post-expiry return restores free money. No hardship statement is needed to establish a claim. Withdrawal still requires a reviewed destination and two signatures. Unsent withdrawal instructions expire after 72 hours.
 
-1. An applicant reserves their chosen personal amount when submitting. A verified public request can take voluntary gifts, including a choice of zero. A private self-withdrawal has no gift channel. A donor may change or release their entire pledge up to the applicant's funding finalization. An unaffordable replacement rolls back, preserving the old amount. A retry with the same reference replays the first result. The service never silently trims a pledge.
-2. While a shared component is pending, its exact amount is set aside in the request target. A successful ballot also reserves its shared cash. A veto releases the shared reservation. The personal part can continue only if the accepted partial conditions permit it. Evidence, the funding deadline, any hold and the final shared decision remain binding.
-3. The applicant confirms the displayed total and destination version. Any change before confirmation requires a fresh review. A payment order binds the exact source reservations, beneficiary, environment, agreement, destination, amount, IDR and fee allowance. Only the applicant can cancel a finalized order, before submission and without an outstanding safety hold. This releases the sources and closes that request. A changed payment requires new authorization.
-4. Two current stewards other than the recipient independently sign the immutable order with recent authenticator proof. Changing a signer’s credentials or rotating stewardship invalidates pending authority. An independent steward must check the current provider destination. Simulation uses one fixed synthetic destination per recipient. A stale order needs cancellation and fresh instructions.
-5. Simulation completes with the second signature. A provider order enters the durable intent queue. The worker locks the order and rechecks eligibility, amount, source reservations, signatures, destination, applicable decision, deadlines, reconciliation and holds at claim time. The claim commits before transport. A missing acknowledgement leaves the order uncertain. Lookup uses the same external reference without a second POST. The source reservations remain until confirmed settlement or a verified terminal failure. A partial provider return restores each original source in proportion to its unreversed share. Remaining whole rupiah go to the largest fractional remainders, with ties ordered by source key. A full return restores exactly the original classification.
-6. At exit, unfinalized gifts by the departing donor are released. Unsubmitted assistance orders must be claimed before the accepted funding deadline and term end. Deadline processing releases expired orders. Submitted and uncertain payments may settle afterward. Unspent personal money can be settled to the owner without a hardship request, community vote or veto. Settlement still needs a current destination, two independent stewards and security checks. Shared residual funds remain ring-fenced in the old period. There is no automatic carryover, distribution to donors or fallback signer.
+## Provider effects and reconciliation
 
-## Reconciliation, fees and recovery
+The zero-fee local simulation settles atomically at the second signature. In the disconnected provider, `payment_orders` and `term_intents` identify the durable parent. Each allocation has a stable child reference and immutable digest. The worker records an attempt before each child operation. It checks each result by reference and submits the parent only after securing all the sources and rechecking authority. A lost child reply permits lookup only. If a source fails, separately verify each accepted hold's release before treating the batch as failed. A missing or contradictory response retains the affected holds. The parent dispatch marker precedes the payout. A crash after this marker permits only original-reference lookup, even if it happened before the transport actually sent anything. No timeout can establish failure.
 
-For a complete snapshot with no timing differences, the provider's settled cash is the sum of legacy net cash and every period's confirmed personal and shared balances, adjusted for any explicitly identified unresolved charges. Personal and shared balances each include both free and reserved money. The shared balance also includes the protected amount. Do not add a payout liability or a pending deposit to that same posted cash. While a provider outcome is unresolved, retain the source reservation and investigate any difference rather than guessing which owner lost money.
+For an external payout, verify product, source capture and the settled statement before posting. A reviewed return needs separate settled evidence and two current eligible signatures. Allocate a partial return proportionally to each remaining unreversed source. Assign residual rupiah by descending fractional remainder with ties ordered by owner ID then source kind. A full return restores exactly the original sources. Never infer a cash return from a product status alone.
 
-The reconciliation worker compares provider rows and cash, then compares each affected period's posted provider net with its ownership total. A shortfall blocks allocation and payment from that period. Material findings also block provider dispatch. Unallocated charges appear separately and cannot be paid from another owner or the reserve. A linked correction needs the original matching movement, independently verified external evidence and two current authorizations. The simulation has no arbitrary return or edit endpoint.
+The platform sponsor has a separate journal. Its starting balance is zero. A positive payout allowance requires a verified sponsor credit. The fixture can publish an explicit `fund_sponsor` statement. It must pass independent read-back before use. The fixture's immediate cap and delayed billing allowance sum to the order cap. Actual charges, including evidenced VAT, debit only this budget. Release unused immediate allowance on settlement. Keep the unbilled part through final matching invoice allocation and independent approvals. Unexpected charges are recorded and flagged. Unsupported tax or fee evidence requires investigation.
 
-The v0.4 terms allow verified incoming collection charges and **zero-fee payouts**. The disconnected provider exercises collection, submission, lookup, settlement, failed acknowledgements and reviewed returns. The existing Xendit test configuration reserves an extra allowance for delayed fees. Agreement payouts with that allowance are unavailable under these terms. Legacy v0.3 fees still use their existing controls. A separately billed debit against a v0.4 source requires investigation. No pooled-custody entitlement, fee coverage or external sandbox success is inferred.
+At a common cutoff with all movements settled, matched and booked exactly once, verify both identities.
 
-Recovery uses the protected snapshot procedure in [operations](OPERATIONS.md). Restored agreement commands and dispatch stay paused. Provider reconciliation alone cannot reconstruct changes to a gift, review or veto after a snapshot. Keep the authoritative newer database and protected event evidence. Do not use an old snapshot as a replacement writable history.
+```text
+provider cash = sum(provider gross − fees) + verified sponsor deposits
+              = founding cash + period balances + sponsor balance
+period balances = member titles + historical donation balances + unresolved signed fee adjustments
+```
+
+Each period's statement net is adjusted for paired title transfers and sponsor-paid charges. The fixture independently reconstructs each member's total across agreements from confirmed receipts and captured sources. Reconciliation also checks journal projections. Documented statement items awaiting local correction explain timing differences and still require review. A mismatch or stale or incomplete comparison blocks outgoing dispatch while incoming evidence can continue. The disconnected account is in memory. It models a separately available provider during recovery and supplies no assurance about a real bank. See [provider controls](PROVIDER.md), [migration and recovery](MIGRATIONS.md) and [incidents](INCIDENTS.md).

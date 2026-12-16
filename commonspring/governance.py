@@ -199,12 +199,12 @@ class Governance:
             if action=="acknowledge" and role=="review":
                 if r["state"]!="route not established":
                     raise DomainError("This record has already been handled.",409)
-                c.execute("UPDATE escalations SET handler=?,acknowledgement=?,state='internally acknowledged; external route unestablished' WHERE id=?",(user,note,record))
+                c.execute("UPDATE escalations SET handler=?,acknowledgement=?,state='internally acknowledged; external route unestablished' WHERE id=?",(user,self.protection.encrypt(note),record))
             elif action=="withdraw" and role=="filer":
                 c.execute("UPDATE escalations SET consent=0,state='sharing consent withdrawn' WHERE id=?",(record,))
             else:
                 raise DomainError("This action requires the assigned reviewer or the filing party.",403)
-            c.execute("INSERT INTO escalation_steps(record,actor,action,note,at) VALUES(?,?,?,?,?)",(record,user,action,note,self.now()))
+            c.execute("INSERT INTO escalation_steps(record,actor,action,note,at) VALUES(?,?,?,?,?)",(record,user,action,self.protection.encrypt(note),self.now()))
         return {"recorded":True}
 
     def escalation(self,user,key,data=None):
@@ -218,6 +218,6 @@ class Governance:
                     raise DomainError("Only the filing party can record their own sharing consent.",403)
                 if data.acknowledgement:
                     raise DomainError("No external recipient has an established arrangement to acknowledge cases.",409)
-                c.execute("INSERT INTO escalations VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(uid(),key,user,data.issue,data.recipient,data.scope,data.instructions,int(data.consent),case["reviewer"],"route not established","",self.now()))
+                c.execute("INSERT INTO escalations VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(uid(),key,user,*(self.protection.encrypt(v) for v in (data.issue,data.recipient,data.scope,data.instructions)),int(data.consent),case["reviewer"],"route not established","",self.now()))
                 self._event(c,case,user,"external_route_recorded","Private routing preferences recorded. No external contact.","filer")
-            return dict(established=False,role=role,records=[dict(r) for r in c.execute("SELECT id,issue,recipient,scope,instructions,consent,handler,state,acknowledgement,created FROM escalations WHERE case_id=? ORDER BY rowid DESC LIMIT 25",(key,))])
+            return dict(established=False,role=role,records=[{k:self.protection.private_text(r[k]) for k in r.keys()} for r in c.execute("SELECT id,issue,recipient,scope,instructions,consent,handler,state,acknowledgement,created FROM escalations WHERE case_id=? ORDER BY rowid DESC LIMIT 25",(key,))])

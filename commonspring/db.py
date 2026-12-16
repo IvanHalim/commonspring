@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Lock
 
 from .agreements import migrate_records
+from .cutover import preflight
 
 
 # Sync FastAPI dependencies and handlers can run in different worker threads.
@@ -43,6 +44,7 @@ class Database:
 
     def initialize(self):
         with closing(self.connect()) as conn:
+            preflight(conn)
             for attempt in range(20):
                 try:
                     conn.execute("PRAGMA journal_mode = WAL")
@@ -51,10 +53,15 @@ class Database:
                     if "locked" not in str(exc) or attempt==19:
                         raise
                     time.sleep(.025)
+            # SQLite's table rebuild protocol requires these on the upgrade
+            # connection only. Check all references before publishing schema 5.
+            conn.execute("PRAGMA foreign_keys=OFF")
+            conn.execute("PRAGMA legacy_alter_table=ON")
             conn.execute("BEGIN IMMEDIATE")
             try:
                 current = conn.execute("PRAGMA user_version").fetchone()[0]
-                if current not in (0, 1, 2, 3, 4):
+                preflight(conn)
+                if current not in (0, 1, 2, 3, 4, 5):
                     raise RuntimeError("This database belongs to a newer Commonspring version.")
                 root = Path(__file__).parent
                 if current == 0:
@@ -77,7 +84,11 @@ class Database:
                     for part in ("004a.sql", "004b.sql", "004c.sql"):
                         self._script(conn, root / "migrations" / part)
                     conn.execute("PRAGMA user_version=4")
-                if current<4 and conn.execute("PRAGMA foreign_key_check").fetchone():
+                if current < 5:
+                    for part in ("005a.sql", "005b.sql", "005c.sql"):
+                        self._script(conn, root / "migrations" / part)
+                    conn.execute("PRAGMA user_version=5")
+                if current<5 and conn.execute("PRAGMA foreign_key_check").fetchone():
                     raise RuntimeError("Upgrade found an inconsistent reference.")
                 bound = conn.execute("SELECT mode,account FROM environment").fetchone()
                 if tuple(bound) != (self.mode,self.account):
@@ -115,11 +126,16 @@ class Database:
                 conn.execute("PRAGMA busy_timeout=15000")
                 conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            baseline = conn.total_changes
             if write:
                 for check in write_checks.get() or ():
                     check(conn)
             yield conn
-            conn.commit()
+            if write or conn.total_changes != baseline:
+                from .recovery import durable_commit
+                durable_commit(conn, changed=conn.total_changes != baseline)
+            else:
+                conn.commit()
             reusable = not conn.in_transaction
         except BaseException:
             if conn is not None:

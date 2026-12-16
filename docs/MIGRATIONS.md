@@ -1,41 +1,34 @@
-# Schema 4 migration and backfill report
+# Cutover to schema 5
 
-Startup applies 004a, 004b and 004c in that order, under the same writer lock and transaction as the version advance. The three parts add accepted periods and governance, underlying needs and linked private reviews, then sourced money and provider bindings. Migration 004c replaces only the provider summary trigger so future period postings cannot enter the founding account. Existing totals stay intact. No historic funds, award intervals, passwords, recorded votes or acceptances are converted.
+## Before upgrading
 
-| Rehearsal | Observed outcome |
-| --- | --- |
-| Populated v1 | Original balance 920, reserved 300, reserve 100, available 520. Private fields and pre-upgrade votes survived. |
-| Populated v2 | Private case evidence, consent, membership and ledger still readable. |
-| Populated v3 | Two original signatures retained on a pending payout. Before and after comparisons covered actions, acceptances, source records, monthly credits, private case, events, votes and ledger. Original action executed once after upgrade. |
-| Failure after 004b | Version remained 3, no period tables survived, and retry applied the complete migration. |
-| Fresh demo only | In an empty simulation file explicitly started with `--demo`, six fictional accounts accept a completed historical period with optional contributions and earn through the evaluator. Existing historical databases receive zero inferred tokens. |
+Stop the worker and web writers. Preserve the previous code and authenticated configuration separately. Make an encrypted consistent SQLite backup, with field keys, backup keys and the independently recorded recovery point under separate controls. In a rehearsal, inspect the backup in isolation before proceeding. Never open the same money or database for parallel old and new writers. Use a disposable synthetic copy to test this release. No upgrade grants consent.
 
-Reproduce with `.venv/bin/python -m unittest tests.test_migration tests.test_account_governance_v3.PopulatedV2 -v`. These are disposable synthetic reconstructions. No working member data was migrated during release verification.
+```sh
+.venv/bin/python -m commonspring.cutover data/rehearsal.sqlite3
+.venv/bin/python scripts/recovery.py backup data/rehearsal.sqlite3 /protected/pre-v05.csbackup
+```
 
-## Restore and authority
+Inject the backup key separately. Details and key rotation are in [recovery](RECOVERY.md). Plaintext `scripts/backup.py` only supports disposable, unprotected simulation copies. An old snapshot stays quarantined. Do not point a demo seed at an existing working file.
 
-Use `scripts/recovery.py` for protected backups. Retain the separately managed field key, recovery key, authorized operator list and the complete original event history. The simulation field key lives alongside the original file unless externally configured. It is excluded from the ZIP and snapshot. An authenticated backup establishes the state only up to that snapshot. A raw copy of live SQLite or its WAL is outside the restore protocol.
+## Preflight and authority
 
-A protected restore to a new path marks the file as restored, revokes sessions, suspends outgoing activity and prevents replay. The plaintext simulation copy utility also marks schema 4 snapshots as restored. Even a snapshot taken before the first commitment might predate a spend. A restored file cannot exercise, release, award or newly commit a veto, authorize new period money or replay an order. Cash comparison alone cannot clear this boundary. Original v3 provider reconciliation and operator controls apply separately to legacy payments.
+The inspection runs before a schema-4 upgrade and again inside the writer transaction. It lists affected terms and unresolved identifiers. Any active, ready, proposed or draft schema-4 period blocks upgrade. So do pending applications, transfers, allocations, ambiguous provider instructions, personal balances, live holds and unresolved remedies dependent on retired governance. The procedure is deliberately conservative. Finish an existing period under its actual authorized prior release or document an explicit accepted transition and complete its closure there. A public release or a SQL update cannot substitute for member acceptance.
 
-Treat the latest intact, independently controlled primary history as authoritative. Compare signed agreement snapshots, acceptances, term events, token and commitment records, exercises, case corrections, orders and receipts through the last acknowledged write. Compare provider references and statement cash separately. Without an authoritative post-snapshot history the period functions remain paused. There is no operator switch or automatic merger for these histories. Resume from the verified intact primary after incident review. If lost, the snapshot is for investigation only. This limitation is deliberate. The local audit alone cannot prove that a privileged host administrator preserved every event.
+For sent or uncertain instructions, keep original IDs, source holds, provider and evidence. Reconcile with the prior release under its original authority until final. Never clear a marker, reauthorize or duplicate the instruction to make cutover pass. Unsettled period operations are unsupported for direct cutover. Founding-charter records have a separate unchanged payment and reconciliation path.
 
----
+## Atomic upgrade
 
-# Database upgrades and recovery
+Startup applies only missing versions. Versions 1–3 pass through the unmodified 004 scripts. Under an immediate lock the dedicated upgrade connection uses SQLite's parent-table replacement procedure. Foreign-key enforcement is disabled on that connection during the rebuild. A foreign-key check, account binding check and version change must succeed before commit. Normal connections enforce foreign keys. No schema-4 events are reclassified as new actions.
 
-First stop writers and take a consistent backup. Keep a pre-upgrade original and rehearse on a separate copy. Historical simulation files may use `python3 scripts/backup.py /private/location/trial.sqlite3 --database /path/to/original.sqlite3`. This legacy tool creates a plaintext copy containing private information. Use protected storage. Provider test files use the encrypted backup command in the operator guide.
+- 005a preserves exact historical terms and applications in immutable archive tables. The compatibility rows identify policy 4 and an archived decision. Original snapshots, signed digests, choices, private events and entitlements remain evidence. Legacy write triggers and operational indexes are removed or replaced by unconditional denial. No new allowance is inferred.
+- 005b carries the journal and allocations forward, with zero retrospective commitment. Old gifts keep their anonymous shared title. New records use individually attributed sources. Source claims and sponsor charges are explicit.
+- 005c adds protected recovery identity, emergency control, independent reconstruction and credential review records. Historical plaintext remains in the earlier evidence where changing it would rewrite history. Protect the volume and backups and review retention before any real onboarding.
 
-| Starting file | Startup action |
-| --- | --- |
-| Empty file | Create original schema, apply numbered migrations 002 through 004, bind the specified mode/business. |
-| Populated v1 | Preserve original ledger, private fields, requests, ballots and memberships. Migration 002 snapshots the historical agreements and original recorded acceptance. Migration 003 continues in simulation. |
-| Populated v2 | Keep v2 acceptance, role history, posts, private cases, decisions, reservations and sessions. Add separate v3 tables, provider namespace, source labels, monthly credits and fund read summaries. |
-| Existing v3 | Verify the bound environment and account before opening. No reseeding. |
-| Unknown, nonempty unversioned, mismatched environment or newer schema | Startup stops. Preserve the file and determine its provenance. |
+A new policy requires a new agreement, roster, acceptance, contribution or explicit commitment. Nothing renews automatically.
 
-Migration DDL, backfill, validation and `user_version` advance together under one write lock. A failed migration rolls back. Retry the same version after inspecting the failure. No historical consent, payout signature, provider confirmation or MFA enrollment is fabricated. The original membership record is the only evidence available for overwritten v1 membership periods. New circles created through the v0.3 UI explicitly accept a v3 base agreement. Existing v1/v2 documents and their acceptance dates remain unchanged. Later policy versions have separate opt-in records. All migrated ledger rows are labelled **legacy simulation**. New simulated records retain their source.
+## Verification and rollback
 
-Use `.venv/bin/python run.py --database /path/to/trial.sqlite3` with simulation mode and without `--demo`. Check integrity/foreign keys, historical roster, membership roles, private case boundaries, original acceptance dates, signed ledger entries, balance and reservations. Existing stewards must enroll MFA before financial actions. The old nomination/endorsement HTTP routes cannot grant a v3 role. Members can initiate a noticed replacement ballot.
+`.venv/bin/python -m unittest tests.test_migration -v` includes populated v1 and v3 records, interruption during 004 and 005, retry, concurrent initialization, v4 old exercises and unused rights, pending provider evidence, active agreement refusal and successful historical migration. [Fixture](../tests/fixtures/v4_agreement.sql) and [test cases](../tests/test_migration.py) use synthetic data. The read-only inspection of the local checkout's schema-4 database on 17 December 2026 found zero agreement periods and zero preflight blockers. Its original file was left unchanged.
 
-For rollback, use the previous executable on its own pre-upgrade snapshot. There is no in-place downgrade. Copying a lone SQLite file while WAL writes are active can omit recent data. Never combine WAL files from separate snapshots. Restored provider files must go through the fail-closed restore procedure and provider reconciliation before outgoing work resumes. [Operator guide](OPERATIONS.md)
+Before commit, the migration rolls back on failure. Before accepting new work, a stopped rehearsal may fall back to the preserved authoritative original after checking the environment and outstanding provider facts. After any new financial or governance action, reverting to an older snapshot loses authority. Stop, preserve both histories, reconstruct to a verified point or stay paused, and reconcile every original instruction. Never downgrade a file in place.

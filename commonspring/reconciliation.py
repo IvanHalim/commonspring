@@ -2,6 +2,7 @@
 import json
 import os
 from . import money
+from .recovery import lookup_allowed
 from .db import require_current
 from .domain import DomainError, uid
 from .provider import Uncertain, canonical, digest, instant, reference, whole
@@ -71,6 +72,22 @@ class Reconciliation(Billing):
         ref=obj.get("reference_id")
         i=self.pay.from_reference(c,ref)
         evidence=digest([obj.get("id"),obj.get("business_id"),obj.get("currency"),obj.get("amount"),obj.get("status")])
+        if obj.get("type") == "SPONSOR_CREDIT" and self.pay.supports_member_accounts():
+            try:
+                amount = whole(obj["amount"])
+                settled = (obj["status"] == "SUCCESS" and obj["settlement_status"] == "SETTLED"
+                           and obj["cashflow"] == "MONEY_IN" and obj["business_id"] == self.p.account
+                           and obj["currency"] == "IDR" and not any(obj["fee"].values()) and amount
+                           and obj["id"] == ref and obj == self.p.transaction(ref))
+                prior = c.execute("SELECT amount,at FROM sponsor_entries WHERE event=?", (ref,)).fetchone()
+                at = instant(obj["created"])
+                if not settled or prior and tuple(prior) != (amount, at):
+                    raise DomainError("Conflicting sponsor evidence.")
+                if not prior:
+                    c.execute("INSERT INTO sponsor_entries VALUES(?,NULL,?,?)", (ref,amount,at))
+            except (DomainError,KeyError,TypeError,ValueError):
+                self.pay.finding(c,None,"sponsor evidence mismatch",evidence,key)
+            return
         batch=c.execute("SELECT * FROM fee_batches WHERE external_id=?",(obj.get("id"),)).fetchone()
         if batch:
             if batch["state"]=="posted" and self.fee_matches(batch,obj):
@@ -111,6 +128,14 @@ class Reconciliation(Billing):
                 (r["start"],r["end"],key)):
             self.pay.finding(c,m,"local entry absent from provider page",m["posting"],key)
         local=c.execute("SELECT COALESCE(SUM(gross-fee),0) FROM movements WHERE occurred<=?",(r["end"],)).fetchone()[0]
+        local += c.execute("""SELECT COALESCE(SUM(amount),0) FROM sponsor_entries
+                         WHERE transfer IS NULL AND at<=?""",(r["end"],)).fetchone()[0]
+        for credit in c.execute("""SELECT event FROM sponsor_entries WHERE transfer IS NULL AND at BETWEEN ? AND ?
+                AND NOT EXISTS(SELECT 1 FROM run_items WHERE run=? AND external_id=event)""",
+                (r["start"],r["end"],key)):
+            self.pay.finding(c,None,"sponsor receipt missing",digest(credit[0]),key)
+        if money.sponsor(c)["available"] < 0:
+            self.pay.finding(c,None,"sponsor shortfall",digest(money.sponsor(c)),key)
         for batch in c.execute("""SELECT external_id FROM fee_batches WHERE state='posted' AND occurred BETWEEN ? AND ?
                    AND NOT EXISTS(SELECT 1 FROM run_items WHERE run=? AND external_id=fee_batches.external_id)""",(r["start"],r["end"],key)):
             self.pay.finding(c,None,"allocated account fee absent from statement",batch[0],key)
@@ -126,8 +151,27 @@ class Reconciliation(Billing):
             owned=c.execute("SELECT COALESCE(SUM(balance),0) FROM ownership_totals WHERE term=?", (term,)).fetchone()[0]
             posted=c.execute("""SELECT COALESCE(SUM(gross-fee),0) FROM movements m JOIN term_intents x
                ON x.intent=m.intent WHERE x.term=?""",(term,)).fetchone()[0]
+            posted += c.execute("""SELECT COALESCE(SUM(amount),0) FROM ownership_entries
+                                  WHERE term=? AND kind='move'""",(term,)).fetchone()[0]
+            posted -= c.execute("""SELECT COALESCE(SUM(e.amount),0) FROM sponsor_entries e JOIN payment_orders o
+                                  ON o.id=e.transfer WHERE o.term=?""",(term,)).fetchone()[0]
             if owned!=posted or not money._solvent(c,term):
                 self.pay.finding(c,None,"unreconciled agreement ownership",digest([term,posted,owned]),key)
+        if self.pay.supports_member_accounts():
+            # Independent synthetic balances aggregate a person's free and committed
+            # titles across contracts. The sponsor and historic gifts are outside.
+            local_members = dict(c.execute("""SELECT owner,SUM(balance) FROM ownership_totals b
+                JOIN terms t ON t.id=b.term WHERE t.policy_version=5 AND b.owner!='#fee'
+                GROUP BY owner HAVING SUM(balance)!=0"""))
+            remote_members = self.p.member_totals(r["end"])
+            if local_members != remote_members:
+                self.pay.finding(c,None,"member account difference",digest([local_members,remote_members]),key)
+            if c.execute("""SELECT 1 FROM ownership_totals b JOIN terms t ON t.id=b.term WHERE t.policy_version=5
+                AND (b.committed != COALESCE((SELECT SUM(e.locked) FROM ownership_entries e
+                    WHERE e.term=b.term AND e.owner=b.owner),0) OR
+                    b.balance != COALESCE((SELECT SUM(e.amount) FROM ownership_entries e
+                    WHERE e.term=b.term AND e.owner=b.owner),0)) LIMIT 1""").fetchone():
+                self.pay.finding(c,None,"title journal mismatch",digest("projection"),key)
         count=c.execute("SELECT count(*) FROM findings WHERE severity='material' AND state!='resolved'").fetchone()[0]
         c.execute("UPDATE runs SET state=?,complete=1,cash=?,local_cash=? WHERE id=?",("review" if count else "matched",cash,local,key))
 
@@ -168,7 +212,8 @@ class Reconciliation(Billing):
             self.s._access(c,user,i["circle_id"],True)
             link=money.binding(c,i["id"])
             if link:
-                require_current(c)
+                if not lookup_allowed(c,i):
+                    require_current(c)
                 if user not in money._stewards(self.s,c,money._term(c,link["term"]))-{i["owner"]}:
                     raise DomainError("An independent steward of this agreement must review.",403)
             original_id,signature=json.loads(f["evidence"])
@@ -190,7 +235,8 @@ class Reconciliation(Billing):
             eligible=self.s._stewards(c,i["circle_id"])-{i["owner"]}
             link=money.binding(c,i["id"])
             if link:
-                require_current(c)
+                if not lookup_allowed(c,i):
+                    require_current(c)
                 eligible &= money._stewards(self.s,c,money._term(c,link["term"]))
             e=self.pay.evidence(c,i,obj)
             binding=self.correction_terms(c,i,signature)["digest"]
@@ -212,6 +258,9 @@ class Reconciliation(Billing):
         with self.s.db.transaction(True) as c:
             if scope!="account" and not c.execute("SELECT 1 FROM circles WHERE id=?",(scope,)).fetchone():
                 raise DomainError("Scope unavailable.",404)
+            if c.execute("SELECT 1 FROM pauses WHERE scope=? AND actor IN ('reconstruction','emergency')",
+                         (scope,)).fetchone():
+                raise DomainError("Use the independent emergency or recovery review procedure.",409)
             if action=="pause":
                 c.execute("INSERT OR REPLACE INTO pauses VALUES(?,?,?,?)",(scope,note,user,self.s.now()))
             else:

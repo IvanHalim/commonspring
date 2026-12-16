@@ -1,29 +1,54 @@
-# Local performance evidence · 14 December 2026
+# Local performance evidence for v0.5
 
-Run both scripts from the project root with the same interpreter. Each uses temporary SQLite WAL files, eight threads, 120 mixed operations per size, three historical payments per synthetic person and a disconnected provider. The machine reported Apple arm64 macOS 13.4, eight logical CPUs, CPython 3.15.2 and SQLite 3.54.1. All measurements below are local service calls. Times exclude browser and internet latency.
+Measured on 17 December 2026 with CPython 3.15.2 and SQLite 3.54.1 on Apple arm64 macOS 13.4 with eight logical CPUs. Run from the project root in a development shell with no deployment environment settings.
 
-## Like-for-like comparison
+```sh
+.venv/bin/python scripts/benchmark_terms.py
+.venv/bin/python scripts/benchmark.py
+```
 
-`.venv/bin/python scripts/benchmark.py` repeats the original shared workflow. [Older baseline](benchmark_results.json) · [Schema 4 run](legacy_benchmark_v4.json)
+Both scripts create temporary databases and measure direct Python service calls. Each mixed burst runs 120 operations across eight threads. Each class has 20 samples. The reported p95 is the lower order statistic. Internet, HTTPS, browser rendering, real custody, identity checks, independent audits and human approval time are outside these numbers.
 
-| Seeded people | Original dashboard p95 ms | Current dashboard p95 ms | Original payment request p95 ms | Current payment request p95 ms | Current operations/s | Current restore s |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 16.553 | 23.129 | 98.479 | 21.241 | 1,615.76 | 0.013 |
-| 1,000 | 16.258 | 24.045 | 24.953 | 19.181 | 1,181.21 | 0.061 |
-| 10,000 | 17.294 | 23.394 | 50.900 | 21.806 | 944.51 | 0.601 |
+## Ten-person agreement
 
-All three runs completed without unexpected errors. The deliberately nonwaiting writer probes still encounter contention. At 1,000 people the dashboard p95 increased by 7.787 ms. The payment-request p95 fell by 5.772 ms. Thread scheduling and changes to the database transaction layer affect this comparison. The short samples cannot isolate a single cause.
+[Raw agreement timings, memory and invariant checks](term_benchmark.json) cover the selected shared pilot in simulation with a single circle and finite exposure limits. A third steward is appointed by ballot. All ten members accept a fixed 30-day term. With each member committing Rp100,000, a verified Rp200,000 grant reserves Rp20,000 per member. Four of nine voters say yes, one says no and four do not vote. One of those four requests an exemption. Another member tops up Rp20,000 in free funds and uses it to cover the gap.
 
-## Period workloads
+The burst alternates agreement, request, money and dashboard views with 20 pledge replacements and 20 retries of the same reserved exemption. Setup and settlement are separate. After the seven-day vote and two-day opt-out window the applicant finalizes, two stewards approve and one payment completes. At expiry the exempt owner gets Rp100,000 back and each of the other nine gets Rp80,000. The additional gift was a separate debit. The script checks those amounts and exactly one paid order, one gift and one spent allowance.
 
-`.venv/bin/python scripts/benchmark_terms.py` adds a completed year and a hybrid agreement with two commitments to the same five-person workflow circle at each size. It confirms two deposits through the fixture, verifies a need and records a 3–1 ballot. The burst mixes dashboard, agreement, support and balance views with 20 pledge replacements and 20 exercise calls by one eligible no voter. Afterward the independent stewards authorize one payout. The script asserts a single exercise and gift, retained shared cash, correct personal availability, a separate founding fund, two receipts and one transfer. [Raw service timing and memory](term_benchmark.json)
+| Population and mode | Pledge p95 ms | Opt-out retry p95 ms | Agreement p95 ms | Requests p95 ms | Funds p95 ms | Mixed ops/s | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 · simulation | 101.896 | 103.952 | 4.202 | 5.089 | 30.267 | 636.22 | 68.91 |
+| 10 · simulation with checkpoints | 228.318 | 222.303 | 3.553 | 4.239 | 31.230 | 415.69 | 88.41 |
+| 100 · fixture | 100.037 | 100.162 | 3.444 | 5.499 | 32.507 | 589.80 | 89.31 |
+| 1,000 · fixture | 50.126 | 107.097 | 3.072 | 6.015 | 34.735 | 501.37 | 92.41 |
+| 10,000 · fixture | 32.576 | 168.532 | 3.604 | 4.510 | 30.408 | 595.05 | 118.25 |
 
-| People | Pledge p95 ms | Exercise and retry p95 ms | Agreement p95 ms | Support p95 ms | Money p95 ms | Mixed operations/s | CPU s | Peak MiB |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 | 122.727 | 90.928 | 5.592 | 3.725 | 25.333 | 753.92 | 0.292 | 65.56 |
-| 1,000 | 68.145 | 67.918 | 4.307 | 3.570 | 23.997 | 810.22 | 0.276 | 69.62 |
-| 10,000 | 47.989 | 94.688 | 3.512 | 3.958 | 26.287 | 693.73 | 0.271 | 98.25 |
+In the larger runs the active agreement remains ten members. Each person in the wider synthetic population has three additional historical payments spread among circles of 25. Those runs use the standard exposure preset and a disconnected provider fixture. They check eleven collections, ten payment sources, one payout and matched statements before and after payment. Each payment includes finalization, both signatures, fixture settlement and the worker. The separate full account comparisons are outside that payment timer.
 
-The service checks indexed due work before taking a write lock for a read view. During overlapping calls, a database instance can retain up to eight idle connections for exclusive reuse. It closes them at the end of the burst. Only SQLite controls write ordering across connections and processes. Pre-change exploratory bursts showed queueing on ordinary views and repeated schema parsing. The retained JSON reflects the measured version using bounded reuse.
+| Population and mode | Verify and reserve ms | Finalize through settlement ms | Expire and release ms |
+| --- | ---: | ---: | ---: |
+| 10 · simulation | 4.947 | 12.417 | 4.148 |
+| 10 · simulation with checkpoints | 9.675 | 26.386 | 8.549 |
+| 100 · fixture | 4.918 | 92.566 | 3.798 |
+| 1,000 · fixture | 5.000 | 114.882 | 3.886 |
+| 10,000 · fixture | 5.664 | 328.277 | 4.432 |
 
-Each operation class has just 20 samples per size. The p95 uses the lower order statistic. CPU covers the mixed burst. Peak RSS includes setup and the in-memory provider and is the cumulative process high water mark. Database growth includes ordinary page allocation and indexes. These runs vary historical population while leaving one small active workflow. They establish neither production capacity, latency guarantees nor staffing estimates. SQLite remains a single writer. Use the separate [cost model](COST_AND_SCALING.md) to vary assumed workload and human time.
+These last three timers each have a single observation per row. The fixture reads its synthetic statement history to check source balances. Its timings cannot predict a partner API's response time.
+
+## Single writer and recovery storage
+
+With synchronous encrypted checkpoints in a separate local directory the pilot wrote 63 image and acknowledgement pairs from cohort setup through closure, totaling 6,218,264 bytes for a database ending at 1,576,960 bytes. That is about 99 kB per changed transaction for this short, compressible synthetic history. A full image is persisted on each changed write. Growth depends on data size and compression, and remote replication would add latency. Do not extrapolate this average as a cost per user. At this scale mixed throughput fell from 636 to 416 operations per second and the p95 pledge replacement time more than doubled. Frequent housekeeping writes also cost storage. The checkpoint directory here shares the host's failure domain. Real off-host retention, independent administration, disk exhaustion alerts, pruning boundaries and restoration time need deployed evidence.
+
+Only the ten-member simulation has a checkpointed sample. The 10,000-person agreement fixture ended at 43,814,912 database bytes with synchronous checkpointing off. It does not establish that high-frequency image creation is practical at that size. Monitor page count times page size against the 128 MiB protected image limit before taking on funds. Stop admissions and expand or migrate the tested recovery mechanism well before that bound. SQLite serializes spending authority, regardless of the number of threads. Prefer a single supervised worker and monitor writer wait, queue age and reconciliation lag before adding concurrency. The process memory number is a cumulative peak including fixture setup. Thread scheduling can change the relative results on a repeat run.
+
+## Founding fund regression
+
+The original workload is retained for the founding fund. Compare [schema 3](benchmark_results.json), [schema 4](legacy_benchmark_v4.json) and [schema 5](legacy_benchmark_v5.json). All sizes completed with zero unexpected errors in the latest run. The deliberate zero-wait lock probes encountered 2, 3 and 2 conflicts respectively out of 20 probes at each size. Each run verified the single recorded payout, remaining cash, released reservation, inbox, cross-circle access and restored movement history.
+
+| People | v4 dashboard p95 ms | v5 dashboard p95 ms | v4 payment request p95 ms | v5 payment request p95 ms | v5 mixed ops/s | Encrypted backup s | Quarantined restore s |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 23.129 | 28.508 | 21.241 | 24.661 | 855.55 | 0.017 | 0.017 |
+| 1,000 | 24.045 | 30.731 | 19.181 | 5.369 | 838.17 | 0.052 | 0.066 |
+| 10,000 | 23.394 | 29.346 | 21.806 | 26.245 | 1,131.59 | 0.426 | 0.607 |
+
+At 1,000 people the observed dashboard p95 rose 6.686 ms. The short samples cannot isolate a cause. The 10,000-person restore used a 41,103,360-byte source and ended in quarantine. Reconstructing later history, reconciling evidence and obtaining independent reviews require additional work. See the [migration guide](MIGRATIONS.md) and [operating costs](COST_AND_SCALING.md).

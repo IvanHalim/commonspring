@@ -177,7 +177,7 @@ class Urgency(Model):
 
 
 class Decision(Body):
-    remedy: Literal["explanation", "correction", "reconsideration", "hide", "restore", "suspend", "reinstate", "review_again", "invalid_vote", "invalid_veto", "invalid_award"]
+    remedy: Literal["explanation", "correction", "reconsideration", "hide", "restore", "suspend", "reinstate", "review_again", "invalid_vote"]
 
 
 class Empty(Model):

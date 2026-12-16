@@ -82,7 +82,8 @@ def add_release_routes(app,s,pay,recon,auth,sensitive,cookie):
     @r.get("/security")
     def security(req:Request,user=Depends(auth)):
         return dict(enrolled=sec.enabled(user["id"]),sessions=sec.sessions(user["id"],req.cookies[cookie]),
-                    operator=user["id"] in recon.operators,mode=s.db.mode)
+                    operator=user["id"] in recon.operators,mode=s.db.mode,
+                    custodian=user["id"] in app.state.custodians)
 
     @r.post("/security/enroll")
     def enroll(data:Password,user=Depends(auth)):

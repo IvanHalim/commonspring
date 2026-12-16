@@ -66,8 +66,6 @@
     "agreement_fraction": 1,
     "personal_share": 0.25,
     "hybrid_share": 0.35,
-    "veto_opt_in": 0.4,
-    "holder_fraction": 0.2,
     "term_months": 12,
     "applications_per_payout": 1.5,
     "donors_per_gift_case": 3,
@@ -79,9 +77,26 @@
     "review_minutes": 50,
     "reviewer_hour_idr": 50000,
     "urgent_fraction": 0.08,
-    "urgent_minutes": 10
+    "urgent_minutes": 10,
+    "opt_out_use": 0.2,
+    "member_account_idr": 1000,
+    "source_authorization_idr": 200,
+    "custody_idr": 1500000,
+    "recovery_fraction": 1,
+    "checkpoint_retention_days": 1,
+    "compressed_checkpoint_mib": 1,
+    "source_failure_fraction": 0.01
   },
   "scenarios": {
+    "pilot": {
+      "active": 10,
+      "peak_concurrency": 3,
+      "overlap": 1,
+      "circle_size": 10,
+      "grant_idr": 200000,
+      "personal_share": 0,
+      "hybrid_share": 0
+    },
     "low": {
       "active": 100,
       "peak_concurrency": 3

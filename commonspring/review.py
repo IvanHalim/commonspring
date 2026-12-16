@@ -1,13 +1,13 @@
 """Procedural corrections for agreement-linked cases, using the existing review pool."""
 from datetime import datetime, timedelta, timezone
 
-from . import money, support, terms
+from . import money, support
 from .db import require_current
 from .domain import DomainError
 from .support import check
 
 KINDS = ("need", "term")
-REMEDIES = ("review_again", "invalid_vote", "invalid_veto", "invalid_award")
+REMEDIES = ("review_again", "invalid_vote")
 TARGETS = dict(urgent_hours=4, working_days=2)
 
 
@@ -26,11 +26,12 @@ def due(start, urgency):
 def link(c, user, circle, kind, key):
     n = support.get(c, key) if kind == "need" else None
     t = support.get_term(c, n["term"] if n else key)
-    check(t["circle_id"] == circle, "Linked record unavailable.", 404)
+    check(t["policy_version"] == 5 and t["circle_id"] == circle, "Linked record unavailable.", 404)
     live = support.participant(c, t, user)
     if n:
         people = money.parties(c, key) | {n["applicant"]}
-        check(user in people or (live and ((not n["private"] and n["verification"] == "verified")
+        assessed = c.execute("SELECT 1 FROM assessments WHERE need=? AND owner=?", (key,user)).fetchone()
+        check(user in people or assessed or (live and ((not n["private"] and n["verification"] == "verified")
               or user in support.reviewers(c, n))), "Request unavailable.", 404)
         people.update(r[0] for r in c.execute("SELECT voter FROM electorate WHERE need=? AND choice IS NOT NULL", (key,)))
         people.update(r[0] for r in c.execute("""SELECT actor FROM need_events WHERE need=?
@@ -65,9 +66,6 @@ def procedure(c, row):
         text += (f" {n['category']} · {n['period']} · {n['verification']} · {n['decision']} · {n['status']}."
                  f" {v['yes']} yes, {v['no']} no, {v['abstain']} abstained. "
                  f"Payment hold {'active' if n['held'] else 'absent'}.")
-        exercise = c.execute("SELECT reason FROM exercises WHERE need=? AND invalid_case IS NULL", (n["id"],)).fetchone()
-        if exercise:
-            text += " Private explanation for the veto — " + exercise[0]
     return text
 
 
@@ -94,26 +92,15 @@ def hold(c, row, reviewer, action, note, now):
 def validate(c, row, remedy):
     if remedy not in REMEDIES:
         return
-    check(row["link_kind"] == ("term" if remedy == "invalid_award" else "need"), "Choose the correct linked record.")
+    check(row["link_kind"] == "need", "Choose the correct linked record.")
     check(row["evidence"].strip(), "Private procedural evidence is required.")
-    key, who = row["link_id"], row["respondent"] or row["filer"]
-    if remedy == "invalid_award":
-        check(c.execute("""SELECT 1 FROM tokens WHERE user_id=? AND source=? AND flagged=1
-              AND invalidated IS NULL""", (who, key)).fetchone(), "There is no source discrepancy to correct.")
-        return
+    key = row["link_id"]
     n = support.get(c, key)
     if remedy == "review_again":
         check(n["decision"] == "rejected" or n["verification"] == "denied",
               "Fresh review requires a rejected or denied application.")
-    if remedy == "invalid_veto":
-        ex = c.execute("""SELECT e.voter,t.invalidated FROM exercises e JOIN commitments m
-            ON m.term=e.term AND m.user_id=e.voter JOIN tokens t ON t.id=m.token
-            WHERE e.need=? AND e.invalid_case IS NULL""", (key,)).fetchone()
-        check(ex and (ex["invalidated"] is not None or
-                      (row["category"] == "misuse" and row["filer"] == ex["voter"])),
-              "Only proven invalid eligibility or the holder's own compromised-account report can qualify.")
     if remedy == "invalid_vote":
-        check(row["category"] == "misuse" and n["decision"] != "vetoed"
+        check(row["category"] == "misuse"
               and n["status"] in ("open", "insufficient") and c.execute("""SELECT 1 FROM electorate
               WHERE need=? AND voter=? AND choice IS NOT NULL AND invalid_case IS NULL""",
               (key, row["filer"])).fetchone(), "Only an unsettled ballot reported by its voter can be invalidated.")
@@ -128,22 +115,15 @@ def complete(c, row, reviewer, note, now):
     if remedy not in REMEDIES:
         return
     validate(c, row, remedy)
-    if remedy == "invalid_award":
-        terms.correct_award(c, key, row["respondent"] or row["filer"], now, case)
-    else:
-        n = support.get(c, key)
-        if remedy == "invalid_veto":
-            voter = c.execute("SELECT voter FROM exercises WHERE need=?", (key,)).fetchone()[0]
-            terms.correct_use(c, n["term"], voter, key, now, case)
-            c.execute("UPDATE exercises SET invalid_case=? WHERE need=?", (case, key))
-        elif remedy == "invalid_vote":
-            c.execute("UPDATE electorate SET invalid_case=? WHERE need=? AND voter=?", (case, key, row["filer"]))
-        # No previous ballot, signature or allocation authorizes a changed payment.
-        # A completed hybrid payout retains its exact original sources.
-        if n["status"] == "open":
-            support.expire(c, n, now, "cancelled")
-        if n["status"] not in ("paid", "submitted", "uncertain", "finalized", "reversed"):
-            c.execute("UPDATE needs SET decision='invalid',cooldown_until=NULL WHERE id=?", (key,))
-        support.event(c, key, reviewer, remedy, now, case)
-        support.notify(c, n, [n["applicant"]], remedy+case, now, "A procedural review was recorded. New funding needs fresh approval.")
+    n = support.get(c, key)
+    if remedy == "invalid_vote":
+        c.execute("UPDATE electorate SET invalid_case=? WHERE need=? AND voter=?", (case, key, row["filer"]))
+    # No previous ballot, signature or allocation authorizes a changed payment.
+    # A completed hybrid payout retains its exact original sources.
+    if n["status"] == "open":
+        support.expire(c, n, now, "cancelled")
+    if n["status"] not in ("paid", "submitted", "uncertain", "finalized", "reversed"):
+        c.execute("UPDATE needs SET decision='invalid',cooldown_until=NULL WHERE id=?", (key,))
+    support.event(c, key, reviewer, remedy, now, case)
+    support.notify(c, n, [n["applicant"]], remedy+case, now, "A procedural review was recorded. New funding needs fresh approval.")
     c.execute("UPDATE review_links SET corrected=?,authority=?,reason=? WHERE case_id=?", (now, reviewer, note, case))
