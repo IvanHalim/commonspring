@@ -1,3 +1,5 @@
+> Historical design evidence only. This retired release used a different ownership and governance policy. See [current agreements](TERMS.md).
+
 # Circle agreements · decisions for v0.4
 
 ## Starting point and delivery plan

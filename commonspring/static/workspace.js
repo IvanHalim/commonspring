@@ -13,6 +13,16 @@ export function workspace({state, api, esc, money, time, heading, showModal, mod
   const zone = () => ({simulation:'Offline simulation',fixture:'Disconnected provider fixture','xendit-test':'Xendit test mode'}[state.meta.money_mode]);
   const pages = (route,page) => '<div class="tool-actions">'+(page>1?link('Previous',route+'/'+(page-1)):'')+link('Next',route+'/'+(page+1))+'</div>';
 
+  function identityReview() {
+    return pane('Independent identity check',
+      note('Two assigned custodians must independently verify the person requesting recovery. Use only fictional checks and opaque references in this test. Never enter an identity document.')+
+      form('/operations/identity-review',field('Member account ID','target','text','required maxlength="80"')+
+        field('Independent evidence reference','reference','text','required minlength="12" maxlength="80" pattern="[a-zA-Z0-9_\\-]{12,80}"')+
+        field('Review ID for second check only','review','text','maxlength="32" pattern="[a-f0-9]{32}"')+
+        '<label class="check-label"><input type="checkbox" name="identity_check" required>I checked this identity independently. The second check revokes sessions and prior approvals.</label>',
+        'Record independent check'));
+  }
+
   async function account(page) {
     const [s,p]=await Promise.all([api('/security'),api('/participation?page='+page)]);
     const verification=s.enrolled?form('/security/step',pw()+otp(),'Verify for five minutes')+
@@ -23,6 +33,7 @@ export function workspace({state, api, esc, money, time, heading, showModal, mod
       pane('My contribution months','<p><strong>'+p.count+'</strong> credited UTC months</p>'+note('Any positive confirmed amount counts once per person per UTC month across circles. Missing months and approved pauses carry no penalty.')+
       p.periods.map(esc).join(' · ')+p.sources.map(x=>'<p>'+esc(x.period)+' · '+esc(x.origin)+' · '+money(x.remaining)+' remaining of '+money(x.original)+'</p>').join('')+
       p.changes.map(x=>note(x.period+' · '+x.explanation)).join('')+pages('security',page)+link('Ask for a private review','cases'))+
+      (s.custodian?identityReview():'')+
       (s.operator?pane('Operator access',link('Open reconciliation','operations')):'')+'</div>';
   }
 
@@ -63,10 +74,35 @@ export function workspace({state, api, esc, money, time, heading, showModal, mod
       pane('Linked corrections',p.corrections.map(x=>note(x.statement+' · gross '+money(x.gross)+' · fee '+money(x.fee)+' · '+x.intent+' · policy v'+x.policy+(x.destination?' · destination v'+x.destination:'')+(x.request?' · request '+x.request:''))+form('/payments/corrections/'+x.id,copy(x.digest),'Sign verified correction')).join('')||note('No settled corrections await review.'))+'</div>';
   }
 
+  function healthPanels(h) {
+    const metrics = [
+      ['Worker',h.worker_at?time(h.worker_at)+(h.worker_stale?' · stale':' · current'):'No heartbeat'],
+      ['Overdue votes',h.overdue_votes],['Overdue funding',h.overdue_funding],['Overdue reviews',h.overdue_reviews],
+      ['Uncertain transfers',h.uncertain],['Open differences',h.differences],
+      ['Sponsor available',money(h.sponsor_available)],['Sponsor reserved',money(h.sponsor_reserved)],
+      ['Last backup',h.backup_at?time(h.backup_at):'No evidence'],
+      ['Backup health',h.backup_ok?'Current':'Review required'],['Unresolved releases',h.unresolved_releases],
+      ['Recovery mode',h.recovery_mode],['Roles configured',h.appointments_ready?'Yes':'Incomplete']
+    ];
+    const approvals = h.recovery_mode==='reconstructed'?
+      form('/operations/recover',note('Two independent operators must verify the reconstructed history before resuming.')+
+        field('Reconstruction evidence reference','note','text','minlength="10" maxlength="300" required'),'Review rebuilt history'):'';
+    return pane('Pilot operations','<dl class="period-summary">'+metrics.map(([name,value])=>
+      '<div><dt>'+esc(name)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>')+
+      pane('Emergency controls',note(h.paused?'Emergency pause active. A different operator must review before resuming.':'No emergency pause. Other payment safeguards still apply.')+
+        note('This controls Commonspring only. Escalate separately to stop activity at a provider.')+
+        form('/operations/emergency','<input type="hidden" name="action" value="'+(h.paused?'resume':'pause')+'">'+
+          field('Reason or review evidence','note','text','minlength="10" maxlength="300" required'),
+          h.paused?'Resume after independent checks':'Pause activity')+approvals);
+  }
+
   async function operations(page) {
+    const health = await api('/operations/health');
+    const top = heading('Reconciliation',zone())+'<div class="v3-grid">'+healthPanels(health);
+    if (state.meta.money_mode==='simulation') return top+'</div>';
     const ops=await api('/operations?page='+page);
-    const rows=ops.runs.map(r=>'<li>'+time(r.start)+' – '+time(r.end)+' UTC · '+esc(r.state)+' · '+r.pages+' pages / '+r.seen+' rows · provider '+money(r.cash)+' / local '+money(r.local_cash)+'</li>').join('');
-    return heading('Reconciliation',zone())+'<div class="v3-grid">'+pane('Provider statement',note('Outstanding commands '+ops.backlog+' · waiting callbacks '+ops.unread_callbacks+' · outgoing queue limit '+ops.limit)+form('/operations/reconcile','','Run full comparison')+'<ul>'+rows+'</ul>')+
+    const rows=ops.runs.map(r=>'<li>'+time(r.start)+' – '+time(r.end)+' · '+esc(r.state)+' · '+r.pages+' pages / '+r.seen+' rows · provider '+money(r.cash)+' / local '+money(r.local_cash)+'</li>').join('');
+    return top+pane('Provider statement',note('Outstanding commands '+ops.backlog+' · waiting callbacks '+ops.unread_callbacks+' · outgoing queue limit '+ops.limit)+form('/operations/reconcile','','Run full comparison')+'<ul>'+rows+'</ul>')+
       pane('Import a daily billing allocation',note('Compare the provider billing report lines with the single settled debit. Enter one original payment reference and IDR fee per line.')+form('/operations/billing',field('Provider debit ID','external_id')+field('Billing report reference','report')+'<label class="field">Payment reference and fee, separated by a space<textarea name="lines" required></textarea></label>','Import for steward review'))+
       pane('Outgoing controls',ops.pauses.map(x=>note(x.scope+' · '+x.reason)).join('')+form('/operations/control',opt('Control','action',[['pause','Pause'],['resume','Resume after review']])+field('Circle ID or account','scope')+field('Evidence or reason','note','text','minlength="10" required'),'Record control'))+
       pane('Discrepancies',(ops.findings.length?'':note('No recorded findings on this page.'))+ops.findings.map(f=>'<article class="v3-record"><strong>'+esc(f.kind)+'</strong>'+note(f.severity+' · '+f.state+' · '+(f.circle_id||'account')+' · '+(f.owner||'unassigned'))+note(f.note+' '+f.resolution)+form('/operations/findings/'+f.id,opt('Review action','action',[['assign','Take ownership'],['resolve','Review resolution']])+field('Investigation or resolution evidence','note','text','minlength="10" required'),'Record review')+'</article>').join('')+pages('operations',page))+'</div>';
@@ -98,8 +134,22 @@ export function workspace({state, api, esc, money, time, heading, showModal, mod
       if (endpoint.endsWith('/policy')) {data.accept=data.accept==='on';data.accept_monthly=data.accept_monthly==='on';}
       if (endpoint.endsWith('/external')) data.consent=data.consent==='on';
       if (endpoint==='/operations/billing') data.lines=data.lines.trim().split(/\n+/).map(line=>{const [intent,amount]=line.trim().split(/\s+/);return {intent,amount:Number(amount)};});
+      if (endpoint==='/operations/identity-review') {
+        if (!data.review) delete data.review;
+        data.identity_check=data.identity_check==='on';
+      }
       const out=await api(endpoint,data);
       formEl.reset();
+      if (out.first_fragment || out.second_fragment) {
+        const first = Boolean(out.first_fragment);
+        showModal('One-time recovery fragment',
+          note('Review ID · '+out.review)+
+          note(first?'Give only the review ID to another custodian for a separate identity check.':'The prior sessions and approvals have been revoked.')+
+          note('Give this '+(first?'first':'second')+' fragment only to the verified member. Expires '+time(out.expires)+'.')+
+          '<code class="v3-secret">'+esc(out.first_fragment||out.second_fragment)+'</code>'+
+          note('The member signs in with their password and one-use recovery code. Enter the first and second fragments together without spaces within ten minutes of the second check.'));
+        return;
+      }
       if (out.secret) {
         showModal('Confirm authenticator',note('Add this setup key to your authenticator. It expires in ten minutes.')+'<code class="v3-secret">'+esc(out.secret)+'</code>'+form('/security/confirm',pw()+otp(),'Confirm enrollment')); return;
       }
@@ -108,7 +158,7 @@ export function workspace({state, api, esc, money, time, heading, showModal, mod
       }
       if (out.account_number) {showModal('Protected test destination',note('Version '+out.version+' · '+out.account_holder_name+' · '+out.account_number));return;}
       if (modal.open) modal.close();
-      toast('Change recorded.'); await refresh();
+      toast(endpoint==='/operations/recover'?out.status:'Change recorded.'); await refresh();
     }
   };
 }

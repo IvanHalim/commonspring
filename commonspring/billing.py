@@ -1,5 +1,6 @@
 """Allocate a separately evidenced aggregate provider charge across originating circles."""
 from .domain import DomainError
+from . import money
 from .provider import digest, instant, whole
 
 
@@ -29,8 +30,9 @@ class Billing:
                     raise DomainError("This debit already has a different allocation.",409)
                 return {"digest":binding}
             for key,a in rows:
-                if c.execute("SELECT 1 FROM term_intents WHERE intent=?", (key,)).fetchone():
-                    raise DomainError("This agreement has no authorization for an aggregate fee. Investigate the debit.",409)
+                link = money.binding(c,key)
+                if link and (not link["transfer"] or money._term(c,link["term"])["policy_version"] < 5):
+                    raise DomainError("This source has no sponsor billing authority. Investigate the debit.",409)
                 if not c.execute("SELECT 1 FROM movements WHERE intent=? AND parent IS NULL",(key,)).fetchone():
                     raise DomainError("Every billing line must identify a settled originating payment.",409)
             c.execute("INSERT INTO fee_batches VALUES(?,?,?,?,?,'pending',?)",(data.external_id,data.report,binding,total,batch["occurred"],user))
@@ -51,6 +53,10 @@ class Billing:
             rows=c.execute("SELECT l.*,i.circle_id,i.owner,i.kind FROM fee_lines l JOIN intents i ON i.id=l.intent WHERE batch=?",(key,)).fetchall()
             scopes={r["circle_id"] for r in rows}
             eligible={cid:self.s._stewards(c,cid)-{r["owner"] for r in rows if r["circle_id"]==cid and r["kind"]=="payout"} for cid in scopes}
+            for r in rows:
+                link = money.binding(c,r["intent"])
+                if link:
+                    eligible[r["circle_id"]] &= money._stewards(self.s,c,money._term(c,link["term"]))
             if user not in eligible.get(circle,set()):
                 raise DomainError("An independent circle steward must approve the fee.",403)
             if batch["state"]=="posted":
@@ -64,6 +70,9 @@ class Billing:
             for r in rows:
                 parent=c.execute("SELECT id FROM movements WHERE intent=? AND parent IS NULL",(r["intent"],)).fetchone()[0]
                 c.execute("INSERT INTO movements VALUES(?,?,'fee',0,?,?,?,?,?)",(digest([key,r["intent"]]),r["intent"],r["amount"],batch["occurred"],self.s.now(),parent,signature))
+                if money.binding(c,r["intent"]):
+                    i=c.execute("SELECT * FROM intents WHERE id=?", (r["intent"],)).fetchone()
+                    money.charge(self.pay,c,i,digest([key,r["intent"]]),r["amount"],self.s.now())
                 to_cover=r["amount"]
                 for hold in c.execute("SELECT movement,remaining FROM unbilled_fees WHERE intent=? AND remaining>0 ORDER BY rowid",(r["intent"],)).fetchall():
                     covered=min(to_cover,hold["remaining"])
@@ -71,5 +80,8 @@ class Billing:
                     to_cover-=covered
                     if not to_cover:
                         break
+                if money.binding(c,r["intent"]):
+                    # Each reported line is a final invoice including any tax.
+                    c.execute("UPDATE unbilled_fees SET remaining=0 WHERE intent=?",(r["intent"],))
             c.execute("UPDATE fee_batches SET state='posted' WHERE external_id=?",(key,))
         return {"state":"posted"}

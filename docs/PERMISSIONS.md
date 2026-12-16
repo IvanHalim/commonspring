@@ -1,26 +1,24 @@
-# Authorization matrix for accepted periods
+# Agreement authority and confidentiality
 
-All roles are scoped to the agreement and its circle. A member may hold more than one role. Every action still checks conflicts, current authority and state. A fresh authenticator proof lasts five minutes. The app checks it again inside sensitive writes.
+All powers require a current session and the applicable circle, agreement or private record. A server-side proof of MFA lasts five minutes. Runtime guards recheck the session when a write acquires its lock. The tabulated scope covers v0.5. The older charter retains its own separate ledger and permissions below.
 
-| Role | Shared | Personal | Hybrid |
-| --- | --- | --- | --- |
-| Active circle member | Review, accept, invite through existing charter rules and use one ordinary governance vote | Same | Same |
-| Participating owner | Contribute a non-refundable gift | Deposit and reserve own available funds. Approve own use or voluntary gift with step-up | Same for the personal share only |
-| Requester | Provide a summary and private evidence, seek grant, never vote on own request | Choose own amount including zero and minimum. Only the owner can use their balance | Authorize own share separately from the grant. Accept partial support in advance |
-| Donor | No individually retained balance | Choose a pledge or zero. Change it up to applicant finalization | Same personal permission. No access to other donors' balances |
-| Eligible voter | One revisable, private ballot on the exact proposal | No spending ballot | Vote on grant only |
-| Committed holder | With step-up, exercise within the provisional window after a valid no | No blocking power | Same, limited to shared grant |
-| Evidence verifier | Participating steward other than applicant reviews synthetic statements and urgency with step-up, or recuses | Same, including private withdrawals | Same |
-| Payment steward | Two eligible current stewards other than the beneficiary bind and authorize the same order with step-up | Same. No authority to create another person's pledge | Same. Both check the combined amount and destination |
-| Independent case reviewer | Enrolled ordinary volunteer, assigned without applicant, parties, recorded participants or conflicted voters. Step-up for linked decisions, holds and corrections | Same | Same |
-| Former or suspended | No voting, vetoes or general evidence. Keep own cases and records. No refund | Original owner retains personal attribution. Exit or term end permits settlement without a support story | Same, limited to personal funds |
-| Operator | Reconcile, review provider findings and pause. No award mint, grant override or authority to spend by operator status | Same | Same |
+| Actor | Authorized action | Limitation |
+| --- | --- | --- |
+| Current member | Compare, accept and access the agreed version | Admission leaves existing assessments and ballots unchanged. |
+| Owner | Choose a top-up, committed amount or gift. Review personal balances and release records | A shared deposit is member-attributed. Hybrid deposits follow the agreed split. Collective decisions cannot reach uncommitted funds. |
+| Applicant | Submit private evidence, target, useful minimum and funding deadline | Cannot verify, vote, exempt their own assigned share or approve their own payout. |
+| Voter | Revise a private ballot until the recorded close | Nonresponse and abstention are distinct. No ballot alone changes an assessment. |
+| Assessed member | Use one personal opt-out with recent MFA during the published window on an eligible positive assessment | Only their own assignment changes. The allowance belongs to that particular contract. Personal-only agreements issue none. |
+| Verifier | Independent participating steward checks private evidence and may recuse | Verification cannot authorize payment. |
+| Payment steward | Review and sign the bound immutable payout under MFA | Two independent eligible signers. Conflicting role, destination or credential changes invalidate pending authority. |
+| Reviewer | Independently assigned ordinary volunteer handles a scoped case and any evidence-backed hold | Conflicts, recusal and a different appeal reviewer apply. A disputed vote requires the correction process. |
+| Former or suspended member | Access their own settlement interests, complaint history and applicable evidence | No general operational access. Departure alone cannot defeat accepted commitments. A reviewed early exit is separate. |
+| Operator | Inspect aggregate health, compare statements, pause and independently review restoration | No spending authority through this role. Cannot bypass a protected stop or sole-sign a recovery. |
+| Recovery custodian | Conduct an independent identity check and provide one recovery fragment | Two distinct custodians, existing password, expiring fragments and session invalidation required. |
 
-Base circle membership alone confers no period balance. Late acceptance never adds to an existing voter snapshot. A donor and payment steward may overlap if not the beneficiary. Case assignment excludes recorded sources, signers, applicant, evidence actors and voters. Assigned reviewers must stay independent and recuse if an unrecorded conflict exists. The app cannot establish whether two accounts are controlled by the same person. A former or suspended party can read their own evidence and continue a private review. A suspension alone does not release money or tokens.
+Members see aggregate participation and shortfalls, their own assessment and their own allowance. Other members' balances, named ballots and exemption choices stay outside public projections. Small circles can infer some behavior. The originating member and eligible reviewers have separate permissions over private support evidence. Complaint respondents receive only authorized material.
 
----
-
-# Permission matrix
+## Original charter permissions
 
 All application views require a signed-in account except the sign-in/registration surface, static assets, API schema, health and synthetic demo metadata. A provider callback uses its own server credential. A valid invitation grants preview of that circle’s terms. Operational circle pages require active membership.
 
@@ -46,7 +44,7 @@ All application views require a signed-in account except the sign-in/registratio
 
 The authenticated self endpoint includes the account’s own login identifier. A pending financial proposal is visible only to active stewards. Case notices carry no allegation preview. A correction or reconsideration task conveys only a neutral reference to the appropriate operational recipients. The database operator can access all records on disk.
 
-## v0.3 permissions
+## Account and test-provider permissions
 
 | Operation | App authority | Outside boundary |
 | --- | --- | --- |

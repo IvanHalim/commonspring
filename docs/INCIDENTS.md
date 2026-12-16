@@ -12,4 +12,17 @@ The first holder of credible evidence records UTC time, affected business/circle
 | Provider outage or missing callbacks | Keep durable jobs/inbox, back off reads, preserve holds, record last complete run, service errors and age. Pause if key processing cannot keep up. | Operator reports stale status to stewards, performs overlapping and then full comparison after recovery, clears unresolved cases and records independent resumption. |
 | Lost database, key or founder | Stop previous dispatcher, preserve storage and keys, restore a verified copy into a new protected location. No implicit founder elevation. | Backup custodian and separate operator verify original transactions and roles. Circle members vote on replacements. Legal administrator and provider-side recovery arrangements are still unassigned. |
 
+## Proposed response targets
+
+These are rehearsal targets with no staffed guarantee. A pending external dependency never authorizes an automatic release, deadline extension or replacement send.
+
+| Trigger | First responder and target | Escalation and verification |
+| --- | --- | --- |
+| Unknown payment, incomplete source batch, fee deficit or cash mismatch | Operator records a stop within 15 minutes of detection and checks original references within one hour | Another operator reviews a full clean statement. Recheck unresolved evidence every four hours and escalate to the partner liaison after one business day. |
+| Lost primary, missing receipt or unavailable keys | Custodian fences writers immediately and records evidence within 15 minutes | Target a verified paused copy within four hours. Keep activity suspended until the [recovery protocol](RECOVERY.md) is satisfied. |
+| Missed heartbeat, failed notice or deadline backlog | Operator investigates a heartbeat older than two minutes or repeated delivery failure within 15 minutes | Verify the outbox and worker before reopening. Advise affected members privately via an approved channel. Preserve existing ballot deadlines. |
+| Linked case or disputed exemption | Assigned reviewer responds within four hours for urgent matters or two UTC weekdays for standard matters | A different eligible reviewer handles appeal. Escalate missing coverage immediately. General complaints retain their existing 24-hour urgent and 72-hour standard targets. |
+| Unresolved exit or release | Steward records each held amount and responsible operator at closure. Review pending early exits within 72 hours. | Report retained sources privately to the owner within one day. Recheck daily and escalate missed targets to the substitute and independent reviewer. |
+| Lost MFA or suspected compromise | Account owner and operator revoke affected sessions or pause immediately | Use the [two-custodian identity process](PILOT.md). Reconfirm authority, destination and balances before new payments. |
+
 Use the private case channel for an individual complaint, with explicit consent before sharing evidence. Retain original financial/governance evidence and audit all corrections. No third-party contact took place during verification. [Recovery commands](OPERATIONS.md) · [External responsibilities](READINESS.md)

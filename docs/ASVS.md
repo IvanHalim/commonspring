@@ -1,10 +1,22 @@
 # ASVS 5.0.0 requirement matrix
 
-Developer self-assessment, 11 December 2026. The catalogue contains 345 identifiers, including 70 Level 1, 183 Level 2 and 92 Level 3 rows. All levels are inventoried so stronger financial and privileged requirements stay visible. The level column describes OWASP’s requirement. No overall verification level is claimed. Requirement identifiers and section labels are attributed to the OWASP ASVS project, CC BY-SA 4.0. Read each normative requirement in the pinned catalogue. [Published release](https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release) · [Original English catalogue](https://github.com/OWASP/ASVS/releases/download/v5.0.0_release/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv)
+Developer self-assessment, updated 17 December 2026. The catalogue contains 345 identifiers, including 70 Level 1, 183 Level 2 and 92 Level 3 rows. All levels are inventoried so stronger financial and privileged requirements stay visible. The level column describes OWASP’s requirement. No overall verification level is claimed. Requirement identifiers and section labels are attributed to the OWASP ASVS project, CC BY-SA 4.0. Read each normative requirement in the pinned catalogue. [Published release](https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release) · [Original English catalogue](https://github.com/OWASP/ASVS/releases/download/v5.0.0_release/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv)
 
 “Local evidence” records the specifically observed implementation or test result. “Partial” means the listed evidence is relevant but the complete requirement has not been established. “Open” identifies a known missing control or external proof. Owners are proposed role functions. Named owners are unassigned. Test names refer to the supplied tests and verification report. [Verification](../VERIFICATION.md) · [Independent brief](ASSESSOR_BRIEF.md)
 
 Catalogue SHA-256 `6124dba176dc563f66363a11ae0c47f9b86b8a4a84c66a793670bd196ed86cd5`.
+
+## v0.5 assessment additions
+
+These supplements identify changed control surfaces for the existing requirement inventory. Evidence applies only to synthetic developer tests. Unchanged rows retain their earlier scope. Every area below needs independent verification.
+
+| Requirement family | Added checks and evidence | Still open |
+| --- | --- | --- |
+| 2.2–2.4, business rules | `test_collective`, `test_money`, `test_finance_v5` and `test_recovery_v5` cover fixed assessments, allowance exclusivity, source reservations, independent signatures, sponsor coverage, late or missing results and lost-primary recovery. | Partner-enforced authority, external statement formats, staff independence and capacity limits under real load. |
+| 6.4, 7.2–7.4, factor and session handling | `test_operations_v5` exercises dual identity approvals, single-use fragments, revoked sessions and stale enrollment at login. | Evidence for real identity checks, secure fragment handover, monitoring, phishing resistance and lost-password handling. |
+| 8.2–8.4, authorization | `test_cases`, `test_release_api` and `test_operations_v5` exercise private evidence and case projections, scoped exports, permission checks, operator isolation and separate resumption. | Cross-user review of every API and export with current and former members, signers and substitute roles. |
+| 11.2–11.4, 14.2, storage and privacy | `test_operations_v5` and `test_recovery_v5` exercise protected case text, key rings, snapshot rotation, receipt verification and tampered history refusal. | Legacy plaintext, full-disk controls, independent key custody, retention, deletion, external witnessing and disaster testing. |
+| 12, 13, 16, deployment and monitoring | `test_operations_v5.HTTPSRehearsal` checks private host, origin, secure cookies, role configuration and closed registration. Worker age and emergency controls have separate checks. | Actual TLS, process isolation, alert delivery, log retention, supervision, independent dependencies review and failover. |
 
 ## V1 · Encoding and Sanitization
 

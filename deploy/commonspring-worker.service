@@ -1,0 +1,33 @@
+[Unit]
+Description=Commonspring isolated worker rehearsal
+After=network.target
+RequiresMountsFor=/var/lib/commonspring /srv/commonspring-evidence
+
+[Service]
+Type=simple
+User=commonspring
+Group=commonspring
+WorkingDirectory=/opt/commonspring
+UMask=0077
+LoadCredential=field:/etc/commonspring/secrets/field
+LoadCredential=backup:/etc/commonspring/secrets/backup
+Environment=COMMONSPRING_ROLES=/etc/commonspring/roles.json
+Environment=COMMONSPRING_RECOVERY_DIR=/srv/commonspring-evidence
+Environment=COMMONSPRING_DATABASE=/var/lib/commonspring/pilot.sqlite3
+ExecStart=/opt/commonspring/.venv/bin/python scripts/pilot.py worker
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/commonspring /srv/commonspring-evidence
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

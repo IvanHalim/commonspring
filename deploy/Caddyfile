@@ -1,0 +1,17 @@
+{
+    admin off
+    auto_https disable_redirects
+}
+
+https://circle.test {
+    # Private test CA material must be provisioned separately.
+    tls /etc/commonspring/tls/circle.test.crt /etc/commonspring/tls/circle.test.key
+    header Strict-Transport-Security "max-age=31536000"
+    request_body {
+        max_size 64KB
+    }
+    reverse_proxy 127.0.0.1:8010 {
+        header_up Host circle.test
+        header_up X-Forwarded-Proto https
+    }
+}

@@ -1,6 +1,7 @@
-"""Consistent online SQLite backup; never overwrite an existing destination."""
+"""Plaintext copies for unprotected, synthetic simulation migration only."""
 
 import argparse
+import os
 from pathlib import Path
 import sqlite3
 
@@ -16,7 +17,7 @@ def main():
     destination.parent.mkdir(parents=True, exist_ok=True)
     # Exclusive creation prevents accidentally replacing a previous backup.
     try:
-        with destination.open('xb'):
+        with os.fdopen(os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"wb"):
             pass
     except FileExistsError:
         raise SystemExit('Destination already exists. Choose a new backup filename.') from None
@@ -26,12 +27,18 @@ def main():
         try:
             if src.execute("SELECT 1 FROM sqlite_master WHERE name='environment'").fetchone() and src.execute("SELECT mode FROM environment").fetchone()[0]!="simulation":
                 raise ValueError("Use scripts/recovery.py for protected provider backups.")
+            if src.execute("PRAGMA user_version").fetchone()[0] >= 5 and src.execute(
+                    "SELECT seq FROM recovery_state").fetchone()[0]:
+                raise ValueError("Protected histories require scripts/recovery.py backup.")
             src.backup(dst)
             dst.execute("PRAGMA foreign_keys=ON")
             if dst.execute("PRAGMA user_version").fetchone()[0] >= 4:
                 # Even a snapshot with no terms might predate a later commitment.
                 dst.execute("UPDATE environment SET restored=unixepoch(),cleared=NULL")
                 dst.execute("DELETE FROM sessions")
+                if dst.execute("PRAGMA user_version").fetchone()[0] >= 5:
+                    dst.execute("DELETE FROM factor_fragments")
+                    dst.execute("UPDATE reconstructions SET completed=unixepoch() WHERE completed IS NULL")
                 dst.commit()
             if dst.execute("PRAGMA foreign_key_check").fetchone():
                 raise RuntimeError("Backup contains inconsistent records.")

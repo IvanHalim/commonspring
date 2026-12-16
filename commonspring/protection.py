@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.twofactor.totp import TOTP
 
 from .domain import DomainError, uid
 from .db import write_checks
+from .recovery import keyring
 from .security import hash_token, hash_password, verify_password
 
 
@@ -34,13 +35,27 @@ class Protection:
                 key = Fernet.generate_key()
                 with os.fdopen(fd, "wb") as stream:
                     stream.write(key)
-        return Fernet(key)
+        return keyring(key)
 
     def encrypt(self, value):
         return self.cipher().encrypt(value.encode())
 
     def decrypt(self, value):
         return self.cipher().decrypt(value).decode()
+
+    def private_text(self, value):
+        # Pre-upgrade history remains in its original SQLite TEXT storage.
+        return self.decrypt(value) if isinstance(value, bytes) else value
+
+    def guard(self, user, token):
+        """Keep a revoked session from authorizing a change after a lock wait."""
+        guards = write_checks.get()
+        if guards is not None:
+            def check(c):
+                if not c.execute("SELECT 1 FROM sessions WHERE user_id=? AND token_hash=? AND expires_at>?",
+                                 (user, hash_token(token), self.s.now())).fetchone():
+                    raise DomainError("Session ended. Please sign in again.", 401)
+            guards.append(check)
 
     def password(self, user, password):
         with self.s.db.transaction() as c:
@@ -67,20 +82,26 @@ class Protection:
         generator = TOTP(base64.b32decode(secret),6,hashes.SHA1(),30)
         return generator.generate(step*30).decode()
 
-    def verify(self, user, code, *, enroll=False, recovery=False, reset=False, token=None):
-        now = self.s.now()
+    def verify(self, user, code, *, enroll=False, recovery=False, reset=False, token=None, bind=False):
         result = None
         with self.s.db.transaction(True) as c:
+            now = self.s.now()
             limit = c.execute("SELECT * FROM factor_attempts WHERE user_id=?", (user,)).fetchone()
             if limit and limit["since"]>now-900 and limit["failures"]>=6:
                 raise DomainError("Too many authenticator attempts. Wait 15 minutes.",429)
             row = c.execute("SELECT * FROM factors WHERE user_id=?", (user,)).fetchone()
+            if not recovery and self._reported_lost(c,user):
+                raise DomainError("Use independent recovery. The previous authenticator is disabled.",401)
             step = None
             valid = False
             if row and bool(row["active"]) != enroll and (not enroll or row["enrolled"]>=now-600):
                 if recovery:
                     valid = bool(c.execute("DELETE FROM recovery_codes WHERE user_id=? AND digest=?",
                                            (user,hash_token(code))).rowcount)
+                    if not valid and len(code) == 64:
+                        valid = bool(c.execute("""DELETE FROM factor_fragments
+                            WHERE target=? AND first_hash=? AND second_hash=? AND expires>?""",
+                            (user,hash_token(code[:32]),hash_token(code[32:]),now)).rowcount)
                 elif code.isascii() and code.isdigit() and len(code)==6:
                     secret = self.decrypt(row["secret"])
                     step = next((k for k in (now//30,now//30-1,now//30+1) if k>row["last_step"]
@@ -92,10 +113,14 @@ class Protection:
                     self.invalidate(c,user)
                     c.execute("DELETE FROM factors WHERE user_id=?", (user,))
                     c.execute("DELETE FROM recovery_codes WHERE user_id=?", (user,))
+                    if self._reported_lost(c,user):
+                        c.execute("DELETE FROM factor_quarantine WHERE target=?", (user,))
                     result = {"recovered":True}
                 else:
                     c.execute("UPDATE factors SET last_step=?,active=1 WHERE user_id=?", (step,user))
                     result = {"verified":True}
+                    if bind:
+                        result["factor"] = hashlib.sha256(row["secret"]).digest()
                     if enroll:
                         self.invalidate(c,user,token)
                         codes = [secrets.token_hex(16) for _ in range(8)]
@@ -115,16 +140,27 @@ class Protection:
         self.password(user,password)
         if password==new_password:
             raise DomainError("Choose a different password.")
-        if self.enabled(user):
-            self.verify(user,code)
+        factor = self.verify(user,code,bind=True)["factor"] if self.enabled(user) else None
         replacement=hash_password(new_password)
         with self.s.db.transaction(True) as c:
             current=c.execute("SELECT password_hash FROM users WHERE id=?",(user,)).fetchone()[0]
+            self.check_factor(c, user, factor)
             if not verify_password(password,current):
                 raise DomainError("Credentials changed. Sign in again.",401)
             c.execute("UPDATE users SET password_hash=? WHERE id=?",(replacement,user))
             self.invalidate(c,user)
         return {"changed":True}
+
+    @staticmethod
+    def _reported_lost(c, user):
+        return c.execute("PRAGMA user_version").fetchone()[0] >= 5 and bool(c.execute(
+            "SELECT 1 FROM factor_quarantine WHERE target=?", (user,)).fetchone())
+
+    @staticmethod
+    def check_factor(c, user, expected):
+        row = c.execute("SELECT secret FROM factors WHERE user_id=? AND active=1", (user,)).fetchone()
+        if Protection._reported_lost(c,user) or (hashlib.sha256(row[0]).digest() if row else None) != expected:
+            raise DomainError("Account protection changed. Sign in again.", 401)
 
     def invalidate(self,c,user,keep=None):
         c.execute("DELETE FROM sessions WHERE user_id=? AND token_hash!=?",(user,hash_token(keep) if keep else ""))

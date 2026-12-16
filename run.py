@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Commonspring v0.4 — simulated mutual aid")
+    parser = argparse.ArgumentParser(description="Commonspring v0.5 — simulated mutual aid")
     parser.add_argument("--demo", action="store_true", help="Seed synthetic examples in an empty database (once).")
     parser.add_argument("--database")
     parser.add_argument("--mode",choices=("simulation","xendit-test"),default="simulation")
@@ -18,7 +18,7 @@ def main():
     if args.mode!="simulation" and not args.database:
         parser.error("Choose a separate explicit sandbox database")
     app = create_app(args.database or str(Path(__file__).parent/"data"/"commonspring.sqlite3"), demo=args.demo, secure_cookie=args.secure_cookie,mode=args.mode)
-    print(f"Commonspring v0.4 • {args.mode} • http://{args.host}:{args.port}")
+    print(f"Commonspring v0.5 • {args.mode} • http://{args.host}:{args.port}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="info",access_log=False)
 
 

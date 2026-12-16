@@ -57,7 +57,7 @@ def check_startup(root, temp):
             deadline = time.monotonic()+240
             while time.monotonic()<deadline and server.poll() is None:
                 try:
-                    if json.loads(get("/api/health")) == {"status":"ok","version":"0.4.0","money_mode":"simulation"}:
+                    if json.loads(get("/api/health")) == {"status":"ok","version":"0.5.0","money_mode":"simulation"}:
                         break
                 except (OSError,URLError):
                     time.sleep(.25)
@@ -72,8 +72,13 @@ def check_startup(root, temp):
             assert len(json.loads(get("/api/simulate",{},who["csrf_token"]))["rows"])==12
             assert len(json.loads(get("/api/simulate/terms",{},who["csrf_token"]))["items"])==15
             terms=json.loads(get("/api/circles/"+circle+"/terms"))
-            assert terms["holding"]=="available" and terms["terms"][0]["synthetic"]
-            assert terms["terms"][0]["state"]=="ended"
+            assert terms["terms"]==[] and terms["limits"]["member"]>0
+            schema=json.loads(get("/api/openapi.json"))
+            assert "/api/needs/{key}/opt-out" in schema["paths"]
+            assert not any("veto" in route for route in schema["paths"])
+            draft=json.loads(get("/api/circles/"+circle+"/terms",{"ends":int(time.time())+30*86400},who["csrf_token"]))
+            item=json.loads(get("/api/terms/"+draft["id"]))["term"]
+            assert item["policy_version"]==5 and item["voting_hours"]==168 and item["opt_out_hours"]==48
             print("Extracted bootstrap served the UI, authenticated demo, reconciled fund and simulator.",flush=True)
         finally:
             if server.poll() is None:
@@ -112,6 +117,7 @@ def verify(path):
         dest=temp/"backup.sqlite3"
         run("scripts/backup.py",str(dest),check=True)
         with sqlite3.connect(dest) as conn:
+            assert conn.execute("PRAGMA user_version").fetchone()[0]==5
             assert conn.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
             assert conn.execute("PRAGMA foreign_key_check").fetchall()==[]
             assert conn.execute("SELECT restored FROM environment").fetchone()[0] is not None

@@ -1,0 +1,195 @@
+{
+  "platform": "macOS-13.4-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "cpu_count": 8,
+  "python": "3.15.2",
+  "sqlite": "3.54.1",
+  "scenarios": [
+    {
+      "members": 100,
+      "circles": 5,
+      "history_rows": 300,
+      "setup_and_run_s": 0.748,
+      "mixed_s": 0.14,
+      "operations": 120,
+      "workers": 8,
+      "latency": {
+        "dashboard": {
+          "p50_ms": 0.76,
+          "p95_ms": 28.508
+        },
+        "credit": {
+          "p50_ms": 0.079,
+          "p95_ms": 23.55
+        },
+        "payment request": {
+          "p50_ms": 0.529,
+          "p95_ms": 24.661
+        },
+        "duplicate callback": {
+          "p50_ms": 0.046,
+          "p95_ms": 47.086
+        },
+        "approved payout worker": {
+          "p50_ms": 0.4,
+          "p95_ms": 68.61
+        },
+        "write lock probe": {
+          "p50_ms": 0.02,
+          "p95_ms": 0.347
+        }
+      },
+      "mixed_ops_per_s": 855.55,
+      "errors": 0,
+      "immediate_lock_conflicts": 2,
+      "lock_probes": 20,
+      "cpu_s_since_mix": 0.247,
+      "process_peak_mib": 81.12,
+      "seed_growth_bytes": 323584,
+      "end_db_bytes": 1912832,
+      "provider_calls_since_mix": 27,
+      "unsettled_collections": 20,
+      "payouts": 1,
+      "reconciliation_s": 0.019,
+      "statement_pages": 2,
+      "historical_pages": 4,
+      "query_comparison": {
+        "scan": {
+          "p50_ms": 0.012,
+          "p95_ms": 0.012
+        },
+        "indexed": {
+          "p50_ms": 0.002,
+          "p95_ms": 0.002
+        }
+      },
+      "backup_s": 0.017,
+      "restore_s": 0.017,
+      "invariants": "cash, reservation, single payout, inbox, cross-circle access and restored history checked"
+    },
+    {
+      "members": 1000,
+      "circles": 41,
+      "history_rows": 3000,
+      "setup_and_run_s": 1.529,
+      "mixed_s": 0.143,
+      "operations": 120,
+      "workers": 8,
+      "latency": {
+        "dashboard": {
+          "p50_ms": 0.801,
+          "p95_ms": 30.731
+        },
+        "credit": {
+          "p50_ms": 0.161,
+          "p95_ms": 24.314
+        },
+        "payment request": {
+          "p50_ms": 0.89,
+          "p95_ms": 5.369
+        },
+        "duplicate callback": {
+          "p50_ms": 0.049,
+          "p95_ms": 44.456
+        },
+        "approved payout worker": {
+          "p50_ms": 0.424,
+          "p95_ms": 74.644
+        },
+        "write lock probe": {
+          "p50_ms": 0.02,
+          "p95_ms": 0.501
+        }
+      },
+      "mixed_ops_per_s": 838.17,
+      "errors": 0,
+      "immediate_lock_conflicts": 3,
+      "lock_probes": 20,
+      "cpu_s_since_mix": 0.41,
+      "process_peak_mib": 111.05,
+      "seed_growth_bytes": 3330048,
+      "end_db_bytes": 5394432,
+      "provider_calls_since_mix": 36,
+      "unsettled_collections": 20,
+      "payouts": 1,
+      "reconciliation_s": 0.102,
+      "statement_pages": 11,
+      "historical_pages": 31,
+      "query_comparison": {
+        "scan": {
+          "p50_ms": 0.11,
+          "p95_ms": 0.113
+        },
+        "indexed": {
+          "p50_ms": 0.002,
+          "p95_ms": 0.006
+        }
+      },
+      "backup_s": 0.052,
+      "restore_s": 0.066,
+      "invariants": "cash, reservation, single payout, inbox, cross-circle access and restored history checked"
+    },
+    {
+      "members": 10000,
+      "circles": 401,
+      "history_rows": 30000,
+      "setup_and_run_s": 13.95,
+      "mixed_s": 0.106,
+      "operations": 120,
+      "workers": 8,
+      "latency": {
+        "dashboard": {
+          "p50_ms": 0.916,
+          "p95_ms": 29.346
+        },
+        "credit": {
+          "p50_ms": 0.211,
+          "p95_ms": 25.15
+        },
+        "payment request": {
+          "p50_ms": 0.503,
+          "p95_ms": 26.245
+        },
+        "duplicate callback": {
+          "p50_ms": 0.093,
+          "p95_ms": 45.708
+        },
+        "approved payout worker": {
+          "p50_ms": 0.414,
+          "p95_ms": 46.961
+        },
+        "write lock probe": {
+          "p50_ms": 0.02,
+          "p95_ms": 0.043
+        }
+      },
+      "mixed_ops_per_s": 1131.59,
+      "errors": 0,
+      "immediate_lock_conflicts": 2,
+      "lock_probes": 20,
+      "cpu_s_since_mix": 2.75,
+      "process_peak_mib": 313.67,
+      "seed_growth_bytes": 34271232,
+      "end_db_bytes": 41103360,
+      "provider_calls_since_mix": 126,
+      "unsettled_collections": 20,
+      "payouts": 1,
+      "reconciliation_s": 1.573,
+      "statement_pages": 101,
+      "historical_pages": 301,
+      "query_comparison": {
+        "scan": {
+          "p50_ms": 1.138,
+          "p95_ms": 1.29
+        },
+        "indexed": {
+          "p50_ms": 0.002,
+          "p95_ms": 0.002
+        }
+      },
+      "backup_s": 0.426,
+      "restore_s": 0.607,
+      "invariants": "cash, reservation, single payout, inbox, cross-circle access and restored history checked"
+    }
+  ]
+}

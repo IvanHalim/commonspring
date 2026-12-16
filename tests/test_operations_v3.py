@@ -84,6 +84,9 @@ class OperatingTests(unittest.TestCase):
 
     def test_cost_minimum_tax_distribution_and_growth(self):
         cfg=json.loads(DEFAULT.read_text())
+        # Isolate the original rail tariff from the new per-member account charge.
+        self.assertEqual(estimate(cfg,{"active":1,"contributions_per_member":0,"payouts_per_circle":0})["provider_idr"],888000)
+        cfg["assumptions"]["member_account_idr"]=0
         zero=estimate(cfg,{"active":1,"contributions_per_member":0,"payouts_per_circle":0})
         self.assertEqual(zero["provider_idr"],0)
         single={"active":1,"contributions_per_member":1,"payouts_per_circle":0,"refund_rate":0,"assumed_fee_tax":0}

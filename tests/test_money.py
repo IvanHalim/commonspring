@@ -48,6 +48,8 @@ class MoneySetup(unittest.TestCase):
         self.s, self.pay = w.s, w.pay
 
     def begin(self, arrangement="personal", **params):
+        params.setdefault("voting_hours",1)
+        params.setdefault("opt_out_hours",1)
         self.key = activate(self.w, circle=self.w.cid, arrangement=arrangement, **params)
 
     def deposit(self, who, amount, fee=0):
@@ -172,20 +174,29 @@ class MoneyFlows(MoneySetup):
     def test_shared_floor_competition_and_legacy_isolation(self):
         self.begin("shared", reserve=100)
         self.s.contribute("bob", self.w.cid, 5_000, "historical-gift")
-        self.deposit("bob", 1_000)
+        for person in self.w.members:
+            self.deposit(person, 200)
         self.assertEqual(self.funds()["available"], 0)
         self.assertEqual(self.w.funds()["balance"], 5_000)
         with self.assertRaises(DomainError):
             self.apply(100, own=100, who="bob")
-        a = self.request(500, grant=500)
-        b = self.request(500, grant=500, who="eve")
+        a,b = race(lambda: self.request(500, grant=500),
+                   lambda: self.request(500, grant=500, who="eve"))
+        f = self.funds()
+        self.assertEqual((f["shared_available"], f["shared_reserved"], f["protected"]), (0, 900, 100))
+        with self.w.db.transaction() as c:
+            totals = [money.breakdown(c, support.get(c,key), "bob")["grant"] for key in (a,b)]
+            self.assertEqual(sorted(totals), [400,500])
         self.vote(a, "dan")
         self.vote(b, "eve")
-        result = race(lambda: support.step(self.s, "alice", a, "close"),
-                      lambda: support.step(self.s, "cara", b, "close"))
-        self.assertEqual({r["decision"] for r in result}, {"approved", "unfunded"})
-        f = self.funds()
-        self.assertEqual((f["shared_available"], f["shared_reserved"], f["protected"]), (400, 500, 100))
+        self.w.clock.advance(7200)
+        with self.w.db.transaction(True) as c:
+            support.tick(c,self.w.clock())
+            self.assertEqual([support.get(c,x)["decision"] for x in (a,b)], ["approved"]*2)
+        # Financial sufficiency is distinct from collective approval.
+        smaller = (a,b)[totals.index(400)]
+        with self.assertRaises(DomainError):
+            money.finalize(self.s, self.pay, "dan" if smaller==a else "eve", smaller)
 
     def test_private_receipts_are_bounded_and_retain_original_split(self):
         self.begin("hybrid", personal_pct=80)
@@ -346,11 +357,14 @@ class MoneyProvider(MoneySetup):
         self.begin("hybrid", personal_pct=80)
         self.deposit("bob", 2_000)
         self.deposit("dan", 1_000)
+        for member in ("alice","cara","eve"):
+            self.deposit(member, 500)
         self.destination()
         self.assertEqual(self.w.recon.run()["state"], "matched")
         n = self.request(1_200, own=300, grant=500)
         self.vote(n, "dan")
         self.pledge(n, 400)
+        self.w.clock.advance(7200)
         support.step(self.s, "alice", n, "close")
         order = self.pay_request(n)
         self.w.remote.lose_response = True
@@ -362,16 +376,16 @@ class MoneyProvider(MoneySetup):
         self.w.clock.advance(180)
         self.confirm(order["intent"])
         f = self.funds()
-        self.assertEqual((f["available"], f["gifts_paid"], f["shared_total"]), (1200, 400, 100))
+        self.assertEqual((f["available"], f["gifts_paid"], f["shared_total"]), (1200, 400, 400))
         self.assertEqual(self.funds("dan")["available"], 500)
         self.assertEqual(self.w.recon.run(full=True)["state"], "matched")
-        self.assertEqual(self.w.remote.sends, 3)
+        self.assertEqual(self.w.remote.sends, 6)
         self.correct(order["intent"], 300, "part", incoming=True)
         self.assertEqual(self.funds()["gifts_paid"], 300)
         self.correct(order["intent"], 900, "rest", incoming=True)
         self.assertEqual(self.funds()["gifts_paid"], 0)
         self.assertEqual(self.funds()["available"], 1600)
-        self.assertEqual(self.funds()["shared_total"], 600)
+        self.assertEqual(self.funds()["shared_total"], 900)
         self.assertEqual(self.funds("dan")["available"], 800)
         self.assertEqual(self.funds("dan")["payments"][0]["state"], "reversed")
 
@@ -440,7 +454,7 @@ class MoneyProvider(MoneySetup):
         with self.assertRaises(DomainError):
             self.apply(100, own=100, who="eve")
 
-    def test_late_settlement_then_reviewed_refund_flags_award(self):
+    def test_late_settlement_then_reviewed_refund_retains_personal_claim(self):
         w = self.w
         w.clock.value = int(datetime(2027, 1, 1, tzinfo=timezone.utc).timestamp())
         self.begin(monthly=100)
@@ -452,12 +466,15 @@ class MoneyProvider(MoneySetup):
         w.cycle()
         w.remote.settle(ref)
         w.clock.advance(86400)
-        self.assertEqual(terms.page(self.s, "bob", term=self.key)["holding"], "none")
+        self.assertEqual(self.funds()["available"],1100)
         self.pay.ingest(w.remote._token, w.remote.objects[ref])
         w.cycle()
-        self.assertEqual(terms.page(self.s, "bob", term=self.key)["holding"], "available")
+        self.assertEqual(self.funds()["available"],1200)
         self.correct(ref, 1)
-        self.assertEqual(terms.page(self.s, "bob", term=self.key)["holding"], "review")
+        # Independent operator review is still pending. The owner's recorded
+        # personal claim remains visible, without authorizing another payout.
+        self.assertTrue(self.funds()["blocked"])
+        self.assertFalse(self.funds()["can_settle"])
         self.assertEqual(self.funds()["available"], 1199)
 
     def test_snapshot_before_send_cannot_release_or_duplicate_payment(self):

@@ -35,12 +35,6 @@ def seed_demo(service):
 
 
 def _populate(service):
-    from . import terms
-    # Only new, explicitly requested demo files receive this fictional history.
-    # Create the original roster before its participation starts.
-    original_clock = service.clock
-    start = service.now() - 367 * 86400
-    service.clock = lambda: start
     users = [service.register(Register(name=a["name"], email=a["email"], password=PASSWORD)) for a in ACCOUNTS]
     maya, nadia, arif, ben, sari, lila = [u["id"] for u in users]
     circle = service.create_circle(maya, CircleCreate(
@@ -53,16 +47,6 @@ def _populate(service):
     service._v2_seed_endorse(ben, circle, nomination["id"])
     nomination = service._v2_seed_nomination(maya, circle, lila)
     service._v2_seed_endorse(nadia, circle, nomination["id"])
-    with service.db.transaction(True) as c:
-        end = terms.anniversary(start)
-        period = terms.create(c, maya, circle, terms.Draft(ends=end), start)
-        version = terms.act(c, maya, period, "finalize", 1, start)
-        for member in users:
-            terms.act(c, member["id"], period, "accept", version, start)
-        terms.act(c, maya, period, "activate", version, start)
-        terms.tick(c, end)
-        c.execute("INSERT INTO settings VALUES ('synthetic_period',?)", (period,))
-    service.clock = original_clock
     for user in [maya, nadia, arif, ben, sari]:
         service.contribute(user, circle, 1_000_000, f"demo-opening-{user}")
 
