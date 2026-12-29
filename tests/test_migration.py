@@ -63,7 +63,7 @@ class MigrationTests(unittest.TestCase):
         with self.db.transaction() as conn:
             self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(),[])
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0],"ok")
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],5)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0],6)
 
     def test_populated_v3_preserves_authorizations_cases_and_credit_without_new_consent(self):
         from commonspring.agreements import migrate_records
@@ -134,7 +134,7 @@ class MigrationTests(unittest.TestCase):
 
     def test_unknown_version_and_nonempty_unversioned_are_preserved(self):
         before=self.original_rows()
-        for version in (0,6):
+        for version in (0,7):
             with self.db.transaction(write=True) as conn:
                 conn.execute(f"PRAGMA user_version={version}")
             with self.assertRaises(RuntimeError):
@@ -157,7 +157,9 @@ class MigrationTests(unittest.TestCase):
         seed_demo(Service(empty))
         seed_demo(Service(empty))
         with empty.transaction() as conn:
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0],6)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0],11)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM memberships").fetchone()[0],6)
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM independent_staff").fetchone()[0],5)
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM ledger").fetchone()[0],6)
 
     def test_simulation_backup_quarantines_copy_and_cascades_session_proof(self):

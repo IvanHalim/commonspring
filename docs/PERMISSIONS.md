@@ -1,4 +1,36 @@
-# Agreement authority and confidentiality
+# Agreement authority and confidentiality · v0.6
+
+The agreement's accepted policy controls these rights. Upgrading the database leaves every historical approval, pending order, contract and grant under its original rules. The [operations guide](OPERATIONS.md) describes the separate appointments for new agreements. Use synthetic identities and records only.
+
+Timing and amounts below illustrate the default synthetic schedule. Check the accepted version for each agreement.
+
+## Policy 6 permissions
+
+All changes require authentication and a current session. Web actions that control payment, exemption, exit, review findings, holds or availability require a recent authenticator check. The server rechecks protected actions after obtaining the write lock. The requester and the underlying beneficiary are the same member in this simulation. An invoice, destination version or payee cannot supply a second allowance.
+
+| Actor | Can do | Boundaries |
+| --- | --- | --- |
+| Proposed participant | Read the agreement, eligibility dates, spending ceilings and exit terms. Accept a specific version with an individual IDR budget. | Nobody can consent on another owner's behalf. An increase needs that owner's new acceptance and affects future assessments only. |
+| Owner | Deposit, give a separate gift of zero or more from free funds, use one personal exemption on a positive tentative assessment, or request withdrawal of free funds. | The agreed split protects personal funds. Leaving, pausing or opting out cannot increase another member's frozen charge. Gifts and recognition confer no authority. |
+| Applicant | See personal eligibility and usage, apply, ask for an emergency exception, confirm the exact payable offer or decline. | Excluded from funding, voting, verification and signing their support. Only the beneficiary can confirm. A change to the funding breakdown or destination requires fresh authority within the existing time limits. |
+| Frozen voter | See aggregate results, proposed equal share, own charge, funding gap and threshold. Cast or revise a private ballot until close. | At least one valid yes and three quarters of the entire frozen electorate rounded up. Silence, abstention, an exit or a revoked vote cannot reduce the denominator. A funding-only pause preserves voting rights. |
+| Participating steward | Verify private evidence or recuse. An eligible replacement can verify after disqualification. | A conflicted person cannot verify, vote or sign. The verifier cannot supply either payment approval. A former steward cannot use an old evidence URL as continuing authority. |
+| Payment signer | Inspect and sign the same instructions with MFA. Two distinct eligible signers are required. | Authority, conflicts, ownership, destination, holds and sources are rechecked at payment. No permission follows from a reviewer role. |
+| External reviewer | Read the assigned case and linked evidence, record triage and a reasoned decision, impose or release a scoped hold, review relief or a missed commitment. | Appointed outside the circle and rechecked on access. No general circle, treasury, directory, vote or signing access. Case, evidence and escalation reads are logged. Assignments last seven days at most. A closed case ends reviewer access. |
+| Conflict checker and appeal reviewer | The checker hears only the challenge. A separate appeal reviewer hears one appeal on the merits. | Prior deciders cannot hear the appeal. A checker receives no merits evidence through the challenge route. An unresolved challenge blocks the merits decision. |
+| Departing or restricted participant | Access personal records and statements, independent complaints, correction, eligible appeals, recovery and settlement. A restricted member may request independently authorized emergency help. | Exit immediately ends new agreement exposure and authority. Closure ends financial participation for the term. A social rejoin cannot restore the previous privileges. Earlier due obligations can still be reviewed. |
+| Settlement authorizers | When ordinary staffing is short, the two separately appointed accounts may sign only eligible owner withdrawals in their settlement queue. | Neither can redirect the payout, approve a collective grant through the fallback, change the owner's claim or waive destination, MFA or provider checks. |
+| Admission reviewer | Review the count of relevant current findings from other terms in the previous 365 days under a separate assignment. | No underlying hardship file, unrelated case access, public profile score, automatic rejection or erasure of financial history. |
+
+### Private records
+
+The member can see their own qualifying months, receipts, contribution shortfalls, review basis, settlement and appeals. The circle receives funding totals and vote counts. Individual ballots, other people's opt-outs and budgets stay private. In small groups, totals can still reveal choices by inference. Keep the summary safe to share. Put evidence in private fields. Keep sensitive details out of statements shared with parties and out of notices.
+
+A case participant retains the shared allegation, reasons and their own submissions. A respondent does not receive the confidential filing or link identifiers. Downloading a case applies the same role check and field restrictions as viewing it. An independent appointment is never sufficient by itself to read a case. The application excludes circle members, the parties, declared or upheld conflicts and materially involved actors. A payment reviewer cannot hear a subsequent complaint about their authorization. The external escalation record is private to the filer and assigned reviewer. It records preferences only and sends nothing.
+
+Synthetic records stay in the local database. Retain source postings, acceptance, decision, access and linked correction history for reconciliation and appeal. Restrict operator access to protected storage and keys. The application does not enforce a legal retention schedule. Confirm retention, access and deletion obligations before any real deployment. See the [readiness register](READINESS.md).
+
+## Historical policy 5
 
 All powers require a current session and the applicable circle, agreement or private record. A server-side proof of MFA lasts five minutes. Runtime guards recheck the session when a write acquires its lock. The tabulated scope covers v0.5. The older charter retains its own separate ledger and permissions below.
 

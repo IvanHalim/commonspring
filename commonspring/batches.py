@@ -115,6 +115,9 @@ def secure(pay, i, transfer):
         if c.execute("SELECT 1 FROM batch_cancellations WHERE transfer=?", (transfer,)).fetchone():
             return False
         order = money._order(c, transfer)
+        if money._term(c, order["term"])["policy_version"] == 6:
+            from . import support
+            support.tick(c, pay.s.now())
         try:
             money._validate(pay.s, pay, c, order, pay.s.now(), dispatch=True, secured=True)
             if not pay._open(c, i["circle_id"]):

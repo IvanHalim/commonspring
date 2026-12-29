@@ -1,4 +1,17 @@
-# Cutover to schema 5
+# Cutover to schema 6
+
+Schema version and member consent are separate. Stop both writers, keep the original data and settings, then rehearse startup on an isolated synthetic copy. Schema 5 can carry a paid grant, signed but unsent order and running vote through startup. The schema 4 preflight below remains mandatory for data crossing that older boundary. Its clean result says nothing about later operational readiness.
+
+## Upgrade from schema 5
+
+1. Verify the old environment binding, latest backup, provider references and current outstanding amounts. Compare the copy with the original before use. Protect personal evidence even in a rehearsal.
+2. Start the v0.6 application against the copy with the same money mode and account. Database.initialize takes the writer lock. The three scripts run in sequence inside the upgrade transaction.
+3. [006a](../commonspring/migrations/006a.sql) expands the accepted policy set and preserves existing terms and triggers. It adds plan, offer, response, authority, blocker and settlement records. [006b](../commonspring/migrations/006b.sql) adds agreed participation controls, budget acceptance, exits, relief, episodes and incident history. [006c](../commonspring/migrations/006c.sql) adds external reviewers, scoped access, decisions, conflicts and holds.
+4. Verify `PRAGMA user_version` returns 6, `PRAGMA integrity_check` returns ok and `PRAGMA foreign_key_check` returns no rows. Reconcile totals and check the original votes, source IDs, opt-outs, grants, personal gifts, role assignments and signed instructions before restarting the worker. Reject an unknown future schema. Preserve unresolved provider commands under their original identities.
+
+No existing member is enrolled, credited with exposure, deemed overdue or given new exit terms by migration. A policy 5 transfer needs no policy 6 offer. Configure synthetic staff separately before activating a new policy 6 agreement. The API retains policy 5 when a legacy draft omits the version. The browser explicitly selects the draft policy. Never update a signed version in place.
+
+Run `.venv/bin/python -m unittest tests.test_cutover_v6 tests.test_migration -v`. The [v5 fixture](../tests/fixtures/v5_pending.sql) contains only synthetic records produced by the original v0.5 code. The [retry test](../tests/test_cutover_v6.py) interrupts after 006b, compares original records, initializes twice and completes both pending requests. On any real divergence stop writers, preserve evidence and follow [recovery](RECOVERY.md). A schema upgrade cannot repair an unexplained movement.
 
 ## Before upgrading
 
@@ -6,18 +19,18 @@ Stop the worker and web writers. Preserve the previous code and authenticated co
 
 ```sh
 .venv/bin/python -m commonspring.cutover data/rehearsal.sqlite3
-.venv/bin/python scripts/recovery.py backup data/rehearsal.sqlite3 /protected/pre-v05.csbackup
+.venv/bin/python scripts/recovery.py backup data/rehearsal.sqlite3 /protected/pre-v06.csbackup
 ```
 
 Inject the backup key separately. Details and key rotation are in [recovery](RECOVERY.md). Plaintext `scripts/backup.py` only supports disposable, unprotected simulation copies. An old snapshot stays quarantined. Do not point a demo seed at an existing working file.
 
-## Preflight and authority
+## Schema 4 preflight and authority
 
 The inspection runs before a schema-4 upgrade and again inside the writer transaction. It lists affected terms and unresolved identifiers. Any active, ready, proposed or draft schema-4 period blocks upgrade. So do pending applications, transfers, allocations, ambiguous provider instructions, personal balances, live holds and unresolved remedies dependent on retired governance. The procedure is deliberately conservative. Finish an existing period under its actual authorized prior release or document an explicit accepted transition and complete its closure there. A public release or a SQL update cannot substitute for member acceptance.
 
 For sent or uncertain instructions, keep original IDs, source holds, provider and evidence. Reconcile with the prior release under its original authority until final. Never clear a marker, reauthorize or duplicate the instruction to make cutover pass. Unsettled period operations are unsupported for direct cutover. Founding-charter records have a separate unchanged payment and reconciliation path.
 
-## Atomic upgrade
+## Historical upgrade through schema 5
 
 Startup applies only missing versions. Versions 1–3 pass through the unmodified 004 scripts. Under an immediate lock the dedicated upgrade connection uses SQLite's parent-table replacement procedure. Foreign-key enforcement is disabled on that connection during the rebuild. A foreign-key check, account binding check and version change must succeed before commit. Normal connections enforce foreign keys. No schema-4 events are reclassified as new actions.
 

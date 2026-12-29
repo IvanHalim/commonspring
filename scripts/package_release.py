@@ -7,9 +7,9 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Commonspring_v0.5"
+NAME = "Commonspring_v0.6"
 FILES = """
-.gitattributes .gitignore offline/wheel_manifest.json README.md CHANGELOG.md IMPLEMENTATION_STATUS.md VERIFICATION.md CODEX_HANDOFF.md
+.gitattributes .gitignore offline/wheel_manifest.json README.md VISION.md CHANGELOG.md IMPLEMENTATION_STATUS.md VERIFICATION.md CODEX_HANDOFF.md
 bootstrap.py run.py requirements.txt requirements-dev.txt requirements-browser.txt
 docs/USER_GUIDE.md docs/SPECIFICATION.md docs/ARCHITECTURE.md docs/MIGRATIONS.md
 docs/PERMISSIONS.md docs/SECURITY_AND_LIMITATIONS.md
@@ -46,6 +46,14 @@ deploy/Caddyfile deploy/commonspring.service deploy/commonspring-worker.service 
 scripts/sandbox_check.py scripts/pilot.py
 tests/test_finance_v5.py tests/test_collective.py tests/test_recovery_v5.py tests/test_operations_v5.py
 tests/fixtures/v4_agreement.sql
+
+commonspring/fair.py commonspring/independent.py commonspring/participation.py commonspring/static/fair.js
+commonspring/migrations/006a.sql commonspring/migrations/006b.sql commonspring/migrations/006c.sql
+scripts/staff.py scripts/five_members.py tests/test_five_legacy.py tests/fair_fixture.py tests/test_fair_v6.py
+tests/test_cutover_v6.py tests/test_independent_v6.py tests/test_participation_v6.py tests/test_provider_v6.py
+tests/browser_fair.py tests/fixtures/v5_pending.sql docs/PRODUCT_DECISIONS_V0_4.md docs/five_members.json docs/DECISIONS_V0_6.md docs/ACCEPTANCE_V0_6.md
+docs/Commonspring_v0.5_Software_Requirements_Specification.md docs/Commonspring_v0.5_Software_Requirements_Specification.docx
+docs/Commonspring_v0.6_Software_Requirements_Specification.md docs/Commonspring_v0.6_Software_Requirements_Specification.docx
 """.split()
 
 
@@ -59,7 +67,7 @@ def release_wheels(wheelhouse=None):
     # An existing verified release can supply the same locked distributions for a local rebuild.
     previous=ROOT/(NAME+".zip")
     if not previous.is_file():
-        previous=ROOT/"Commonspring_v0.4.zip"
+        previous=ROOT/"Commonspring_v0.5.zip"
     archive=ZipFile(previous) if not directory.is_dir() and previous.is_file() else None
     try:
         for name,expected in sorted(lock.items()):
@@ -76,7 +84,7 @@ def release_wheels(wheelhouse=None):
 
 
 def member(archive,relative,data):
-    info=ZipInfo(f"{NAME}/{relative}",(2026,12,17,0,0,0))
+    info=ZipInfo(f"{NAME}/{relative}",(2026,12,30,0,0,0))
     info.external_attr=0o100644 << 16
     info.compress_type=ZIP_DEFLATED
     archive.writestr(info,data)
@@ -85,7 +93,7 @@ def member(archive,relative,data):
 def build(wheelhouse=None):
     if len(set(FILES)) != len(FILES) or any(
             Path(f).is_absolute() or ".." in Path(f).parts or
-            Path(f).suffix not in {".txt",".md",".json",".sql",".py",".service",".svg",".html",".css",".js"}
+            Path(f).suffix not in {".txt",".md",".docx",".json",".sql",".py",".service",".svg",".html",".css",".js"}
             and f not in {".gitignore",".gitattributes","deploy/Caddyfile"} for f in FILES):
         raise ValueError("Unsafe or duplicated release entry")
     with tempfile.TemporaryDirectory(dir=ROOT) as temp:

@@ -1,6 +1,6 @@
 """Private complaints. Each write checks party, reviewer, conflict and stage in one transaction."""
 from .agreements import FALLBACK
-from . import review
+from . import independent, review
 
 
 def due_at(kind, start, urgency):
@@ -40,6 +40,12 @@ class Cases:
             return "filer"
         if row["respondent"] == user:
             return "respondent"
+        if independent.linked(conn, row):
+            if independent.has_access(conn, row, user, self.now(), checker=True):
+                return "conflict_check"
+            if independent.has_access(conn, row, user, self.now()):
+                return "review"
+            raise DomainError("Case not found.", 404)
         if row["reviewer"] == user:
             eligible = conn.execute("""SELECT 1 FROM reviewers v JOIN memberships m USING(circle_id,user_id)
                 WHERE v.circle_id=? AND v.user_id=? AND m.role='member' AND m.active=1
@@ -71,6 +77,8 @@ class Cases:
                 VALUES (?,?,?,'A private case has an update.',?,?)""", (uid(), user, row["circle_id"], self.now(), row["id"]))
 
     def _candidate(self, conn, row, exclude=None):
+        if independent.linked(conn, row):
+            return independent.candidate(conn, row, self.now(), checker=exclude is not None, exclude=exclude)
         candidate = conn.execute("""SELECT v.user_id FROM reviewers v JOIN memberships m USING(circle_id,user_id)
             WHERE v.circle_id=? AND m.active=1 AND m.role='member'
             AND v.user_id!=? AND v.user_id!=COALESCE(?, '') AND v.user_id!=COALESCE(?, '') AND v.user_id!=COALESCE(?, '')
@@ -223,6 +231,7 @@ class Cases:
             row = self._case(conn, case)
             if data.link_kind in review.KINDS:
                 review.record(conn, row)
+                independent.reported(conn, row, self.now())
             self._event(conn, row, user, "received", "Private case received.")
             if excerpt:
                 self._event(conn, row, user, "reported_content", excerpt, "shared" if respondent == author else "filer")
@@ -236,21 +245,37 @@ class Cases:
             rows = conn.execute("""SELECT * FROM cases WHERE filer=? OR respondent=? OR reviewer=? OR EXISTS
                 (SELECT 1 FROM review_challenges x WHERE x.case_id=cases.id AND x.checker=? AND x.state='pending')
                 ORDER BY (urgency='urgent' AND stage IN ('assigned','reviewing','escalated')) DESC,
-                    created_at DESC,rowid DESC LIMIT 11 OFFSET ?""", (user,user,user,user,(page-1)*10))
-            items = [self._case_summary(row,self._case_role(conn,row,user)) for row in rows]
-            return {"items":items[:10], "more":len(items)>10, "page":page}
+                    created_at DESC,rowid DESC""", (user,user,user,user))
+            items = []
+            skipped = (page-1)*10
+            for row in rows:
+                try:
+                    role = self._case_role(conn, row, user)
+                except DomainError:
+                    continue  # previous or expired external assignment
+                if skipped:
+                    skipped -= 1
+                    continue
+                items.append(self._case_summary(row, role))
+                if len(items) == 11:
+                    break
+            available = conn.execute("SELECT MIN(available) FROM independent_staff WHERE actor=?", (user,)).fetchone()[0]
+            return {"items":items[:10], "more":len(items)>10, "page":page,
+                    "available": bool(available) if available is not None else None}
 
     def _case_summary(self, row, role):
         result = {key: row[key] for key in ("id","circle_id","category","urgency","stage","round","created_at","due_at")}
         return dict(result, role=role, overdue=row["stage"] in ("assigned","reviewing","escalated","conflict") and self.now()>row["due_at"])
 
     def case_detail(self, user, case):
-        with self.db.transaction() as conn:
+        with self.db.transaction(write=True) as conn:
             row = self._case(conn, case)
             role = self._case_role(conn, row, user)
             result = self._case_summary(row, role)
             challenge = self._open_challenge(conn,case)
             result["conflict_pending"] = bool(challenge)
+            if independent.linked(conn, row):
+                independent.detail(conn, row, user, role, result, self.protection, self.now())
             if role == "conflict_check":
                 result["challenge_reason"] = self.protection.private_text(challenge["reason"])
                 result["challenged_name"] = conn.execute("SELECT name FROM users WHERE id=?", (challenge["challenged"],)).fetchone()[0]
@@ -286,6 +311,9 @@ class Cases:
             row = self._case(conn, case)
             role = self._case_role(conn, row, user)
             stage = row["stage"]
+            external = independent.linked(conn, row)
+            if external:
+                independent.enforce_deadline(conn, row, self.now())
             self._limit(conn, "case_events", "actor", user, self.now(), 100)
             if role == "conflict_check":
                 return self._rule_conflict(conn,row,user,step,data)
@@ -294,6 +322,8 @@ class Cases:
                     raise DomainError("Appeal the outcome to add new statements.", 409)
                 audience = "shared" if data.shared else role
                 self._event(conn, row, user, "statement", data.body, audience)
+                if external and role != "review":
+                    independent.reported(conn, row, self.now())
             elif step in ("challenge", "escalate", "retry", "appeal"):
                 self._routing_step(conn, row, user, role, step, data)
             else:
@@ -302,6 +332,9 @@ class Cases:
                 if step == "acknowledge" and stage == "assigned":
                     conn.execute("UPDATE cases SET stage='reviewing' WHERE id=?", (case,))
                     self._event(conn, row, user, "acknowledged", "The reviewer acknowledged the case.")
+                elif step == "triage" and stage in ("reviewing", "decided") and external:
+                    self._review_note(data.body)
+                    self._event(conn, row, user, "triaged", data.body, "review")
                 elif step in ("hold", "release"):
                     review.hold(conn, row, user, step, self._review_note(data.body), self.now())
                     self._event(conn, row, user, step, data.body, "review")
@@ -314,7 +347,11 @@ class Cases:
                 elif step == "decide" and stage == "reviewing":
                     if len(data.body.strip()) < 10:
                         raise DomainError("Give a reasoned outcome of at least ten characters.")
+                    if data.remedy == "incident" and not data.exceptions_checked:
+                        raise DomainError("Check hardship, provider and access exceptions before recording an incident.", 409)
                     self._valid_remedy(conn,row,data.remedy)
+                    if external or data.remedy in independent.RELIEF or data.remedy == "material_conflict":
+                        independent.remedy(conn, row, user, data.remedy, self._review_note(data.body), self.now())
                     conn.execute("""UPDATE cases SET stage='decided',remedy=?,
                         first_decider=CASE WHEN round=1 THEN ? ELSE first_decider END WHERE id=?""", (data.remedy,user,case))
                     # Keep every initial decision maker ineligible on appeal, including replaced reviewers.
@@ -346,6 +383,8 @@ class Cases:
             self._event(conn,row,user,"conflict_"+outcome,data.body)
             if data.uphold:
                 conn.execute("INSERT OR IGNORE INTO case_conflicts VALUES (?,?)",(row["id"],challenge["challenged"]))
+                independent.disqualify(conn, row, challenge["challenged"], user,
+                                        self.protection.encrypt(data.body), self.now())
                 conn.execute("UPDATE cases SET remedy='' WHERE id=?", (row["id"],))
                 self._assign(conn,row,user)
             else:
@@ -362,6 +401,8 @@ class Cases:
                 raise DomainError("Only a party may appeal.", 403)
             if row["round"] != 1 or stage not in ("decided","closed"):
                 raise DomainError("One appeal is available after an initial decision.", 409)
+            if not row["remedy"] and independent.linked(conn, row):
+                raise DomainError("This payment closed before any decision. File a separate concern.", 409)
             conn.execute("""INSERT OR IGNORE INTO case_conflicts SELECT case_id,actor FROM case_events
                 WHERE case_id=? AND event='initial_decision'""", (case,))
             conn.execute("UPDATE cases SET round=2,remedy='',phase_at=?,due_at=? WHERE id=?",
@@ -377,6 +418,8 @@ class Cases:
         elif step == "challenge":
             if not row["reviewer"] or stage == "closed":
                 raise DomainError("There is no active review to challenge.", 409)
+            if stage == "decided" and independent.linked(conn, row):
+                raise DomainError("Appeal the decision to challenge the reviewer.", 409)
             if role != "review":
                 if self._open_challenge(conn,case):
                     raise DomainError("An independent conflict check is already pending.",409)
@@ -390,6 +433,7 @@ class Cases:
                 return
             conn.execute("UPDATE review_challenges SET state='recused' WHERE case_id=? AND state='pending'",(case,))
             conn.execute("INSERT OR IGNORE INTO case_conflicts VALUES (?,?)", (case,user))
+            independent.disqualify(conn, row, user, user, self.protection.encrypt(data.body), self.now())
             self._event(conn,row,user,"reviewer_recused",data.body,"review")
             conn.execute("UPDATE cases SET remedy='' WHERE id=?", (case,))
         else:

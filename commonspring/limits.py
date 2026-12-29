@@ -47,11 +47,17 @@ def check_incoming(c, amount):
     _cap(amount+balances+pending, preset(c)["funds"], "Total funds")
 
 
-def check_outgoing(c, amount, need_id=None):
+def outgoing_available(c, need_id=None):
     total = c.execute("""SELECT COALESCE(SUM(amount),0) FROM allocations
         WHERE state IN ('reserved','finalized','submitted','uncertain','paid','reversed')
+        AND (kind!='settlement' OR NOT EXISTS(SELECT 1 FROM terms t WHERE t.id=allocations.term AND t.policy_version=6))
         AND (? IS NULL OR need IS NOT ?)""", (need_id,need_id)).fetchone()[0]
-    _cap(amount+total, preset(c)["outgoing"], "Cumulative outgoing activity")
+    return preset(c)["outgoing"]-total
+
+
+def check_outgoing(c, amount, need_id=None):
+    limit = preset(c)["outgoing"]
+    _cap(amount+limit-outgoing_available(c, need_id), limit, "Cumulative outgoing activity")
 
 
 def configure_pilot(c, circle, starts, ends):

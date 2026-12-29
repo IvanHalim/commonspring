@@ -1,4 +1,46 @@
-# Commonspring operations
+# Commonspring operations · v0.6
+
+Use synthetic accounts, funds, evidence and delivery receipts in an isolated local database. The [migration guide](MIGRATIONS.md) covers populated databases. Keep historical agreements and pending payments on their accepted policies. The worker and web process must use the same schema, database, clock and protected keys.
+
+Timing and amounts below illustrate the default synthetic schedule. Check the accepted version for each agreement.
+
+## Staff a new policy 6 circle
+
+The fresh demo appoints five people outside the six-member circle. Ayu handles initial review, Rudi provides backup, Indah hears appeals, and Dini and Adi can sign eligible owner settlements when ordinary authority is short. Each account has its own sign-in. Enroll a test authenticator under **Account security** before protected actions. Never add these accounts as circle members. A person who joins the circle loses eligibility for that external appointment, including after leaving again. Separate accounts alone cannot prove independence.
+
+For a new local circle, first register five synthetic accounts that have never joined it. Use the circle ID from its page. With the application and worker stopped, replace the sample paths, circle ID and test addresses below. The local utility accepts only current schema 6 simulation databases. It records one fixed set of appointments per circle and refuses duplicates or replacement. A database migration appoints nobody.
+
+```sh
+.venv/bin/python scripts/staff.py --database data/demo-v06.sqlite3 \
+  --circle CIRCLE_ID --primary primary@example.test --backup backup@example.test \
+  --appeal appeal@example.test --settlement1 first@example.test --settlement2 second@example.test
+.venv/bin/python scripts/worker.py --database data/demo-v06.sqlite3 --mode simulation --once
+```
+
+Run the worker continuously without `--once` during a rehearsal. Staff use **Private cases** to view their own assignments and change availability. A change applies to all of that person's synthetic appointments. If the primary steps away, the eligible backup can take over. A separate appeal reviewer is required at activation and for collective spending. Check actual staffing, access and MFA before relying on coverage. No reviewer can impersonate a party, provide missing approvals or confer custody powers.
+
+## Review an application
+
+1. Check the accepted version, ordinary eligibility, available allowance, remaining pool and owner budgets. Record a separate emergency decision with the maximum IDR, reason and expiry if applicable. Explicit permission is required to consider aid during a restriction. An exception never authorizes a closed membership.
+2. The application records remaining confirmed capacity at submission. Review any request at or above one tenth of that amount, another for the same beneficiary within 30 days, a material conflict, an emergency or fresh material evidence. Check private links to prior expenses, revisions and reciprocal activity. A link or relationship is a reason to investigate privately. It proves no misconduct.
+3. Verify the beneficiary and evidence independently. Confirm that the requester is exempt. Check the smallest applicable cap, identical per-funder amount, roster and gap. Preserve the frozen electorate and the published deadlines. A no ballot does not release a commitment. Separate gifts require free funds and explicit consent. Refuse payment below the original minimum.
+4. Check private reports before payment. Acknowledge receipt, then record reasoned triage, a decision or a scoped hold. Acknowledgement alone cannot clear a report. The assigned reviewer records the basis, affected amount or order, owner, next review and expiry. Check the earliest applicable deadline across all reasons. Use the [incident procedure](INCIDENTS.md) for unresolved authority or uncertain payments.
+5. Check the authenticated beneficiary response before finalization. Confirmation is due strictly before the earlier of the original deadline and 72 hours from the first payable offer. Two eligible MFA stewards distinct from the beneficiary and verifier must sign. Recheck authority and the immutable instruction before dispatch. Reconcile the existing reference after a lost reply.
+6. Use the private complaint and appeal actions even if every ordinary voter is involved. The application logs access and expires reviewer assignments after seven days. A new reviewer must reassess pending work. An expired grant authorization never becomes permission to pay.
+
+## Exit, hardship and owner recovery
+
+An authenticated exit stops new assessments, scheduled expectations and new ballots at the recorded cutoff. Process ordinary closure within the accepted notice period, normally 14 elapsed days. Route hardship, harassment, emergency, safety or material breach for expedited review, normally within 72 hours. Replace a departing steward during notice where possible. Close on time even if an appointment, review or transfer is unresolved.
+
+Check each retained amount against the original allocation. Release tentative sources for a departing funder. Retain valid finalized sources and uncertain transfers until the original deadline or conclusive outcome. For a departing recipient, cancel only safely unsent orders. A settled grant remains a grant. Compare the owner's available funds plus justified retentions to the remaining owner balance. Confirm that eligible unused commitments have been released to the owner. A wallet release and a bank transfer are different events.
+
+If two ordinary stewards cannot authorize settlement, inspect the owner settlement queue using the two dedicated accounts. Verify the amount, identity and masked destination independently. Use the original payment workflow with MFA, two signatures and reconciliation. A missing destination, provider capability or eligible signer leaves an attributed claim. Preserve authenticated recovery, reconcile it to assets and escalate the unresolved dependency. Never redistribute a dormant claim or use the sponsor budget to hide an imbalance.
+
+A funding pause stops new compulsory assessments. A monthly adjustment changes the scheduled obligation separately. Check confirmed receipts, approved relief and corrections before each overdue step. Acknowledge a cure privately and obtain explicit consent for resumption. See the [incident timeline](INCIDENTS.md) and [permission boundaries](PERMISSIONS.md). Compare the synthetic outbox with its test receipts. No external delivery is established.
+
+## Historical policy 5 and founding fund
+
+The dated-agreement procedure immediately below applies to earlier contracts. The operator, storage and recovery guidance also applies to the synthetic environment. The historical sandbox commands are reference material and were outside the v0.6 rehearsal.
 
 For a prepared rehearsal use [the pilot runbook](PILOT.md), [incident targets](INCIDENTS.md) and [recovery protocol](RECOVERY.md). Only synthetic funds and participants are supported.
 

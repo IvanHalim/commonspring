@@ -9,7 +9,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from . import batches, limits, terms
+from . import batches, independent, limits, terms
 from .db import require_current
 from .domain import DomainError, uid
 from .provider import canonical, digest
@@ -95,8 +95,19 @@ def _pool(c, t):
                       (t["id"],)).fetchone()[0]
     held = c.execute(f"""SELECT COALESCE(SUM(amount),0) FROM allocations WHERE term=?
                          AND kind='grant' AND state IN {HELD}""", (t["id"],)).fetchone()[0]
-    return dict(balance=total, reserved=held, protected=min(t["reserve"], max(0,total-held)),
-                available=max(0,total-held-t["reserve"]))
+    usable = total-held
+    if t["policy_version"] == 6:
+        # Preserve the title and all prior holds. Do not promise the unused
+        # portion of a paused, restricted or departing owner's commitment.
+        for owner, in c.execute("""SELECT p.user_id FROM participants p WHERE p.term=?
+                AND (p.departed IS NOT NULL OR p.exited IS NOT NULL OR EXISTS(
+                  SELECT 1 FROM relief_requests r WHERE r.term=p.term AND r.user_id=p.user_id
+                  AND r.kind='funding' AND r.started IS NOT NULL AND r.resumed IS NULL) OR EXISTS(
+                  SELECT 1 FROM missed_episodes m WHERE m.term=p.term AND m.user_id=p.user_id
+                  AND m.restricted IS NOT NULL AND m.resumed IS NULL))""", (t["id"],)):
+            usable -= _funds(c, t, owner)["committed_available"]
+    return dict(balance=total, reserved=held, protected=min(t["reserve"], max(0,usable)),
+                available=max(0,usable-t["reserve"]))
 
 
 def _solvent(c, term):
@@ -116,7 +127,7 @@ def _entry(c, event, term, owner, kind, amount, source, now, locked=0):
 
 
 def _current(t):
-    if t["policy_version"] != 5:
+    if t["policy_version"] not in (5, 6):
         raise DomainError("Archived agreements cannot accept new instructions.", 409)
 
 
@@ -174,7 +185,7 @@ def close(c, term_id, now, owner=None):
 def _release_cleared(c, key, now):
     n = _need(c, key)
     t = _term(c, n["term"])
-    if t["policy_version"] == 5:
+    if t["policy_version"] in (5, 6):
         for r in c.execute("""SELECT DISTINCT owner FROM allocations WHERE need=? AND kind='grant'
                               AND state='released'""", (key,)):
             if _released(c, t, r[0], now):
@@ -190,7 +201,12 @@ def deposit(s, pay, who, term_id, amount, reference, *, top_up=False):
             return old
         t = _term(c, term_id)
         _current(t)
-        if not terms.eligible(c, term_id, who, now):
+        if t["policy_version"] == 6:
+            from . import participation
+            terms.tick(c, now)
+            t = _term(c, term_id)
+        if not (terms.eligible(c, term_id, who, now) or (not top_up and t["policy_version"] == 6
+                and participation.can_deposit(c, t, who, now, amount))):
             raise DomainError("Deposit into an active agreement you have joined.", 403)
         limits.check_incoming(c, amount)
         if not top_up and t["personal_pct"] < 100:
@@ -222,7 +238,7 @@ def _wallet(c, who, preferred):
         SELECT SUM(a.amount) FROM allocations a WHERE a.term=t.id AND a.owner=b.owner
         AND a.kind!='grant' AND a.state IN {HELD}),0) AS spendable FROM ownership_totals b
         JOIN terms t ON t.id=b.term WHERE b.owner=? AND b.balance>b.committed
-        AND t.policy_version=5 ORDER BY t.id=? DESC,t.ends,t.id""", (who, preferred)).fetchall()
+        AND t.policy_version IN (5,6) ORDER BY t.id=? DESC,t.ends,t.id""", (who, preferred)).fetchall()
 
 
 def commit(s, pay, who, term_id, amount, reference):
@@ -234,6 +250,8 @@ def commit(s, pay, who, term_id, amount, reference):
             return old
         t = _term(c, term_id)
         _current(t)
+        if t["policy_version"] == 6:
+            terms.tick(c, now)
         if not terms.eligible(c, term_id, who, now) or t["arrangement"] == "personal":
             raise DomainError("Choose your active shared or hybrid agreement.", 403)
         if s.db.mode != "simulation":
@@ -269,7 +287,8 @@ def _reserve(c, t, need, owner, kind, amount, now):
     if (_paused(c,t) or sponsor(c)["available"] < 0 or not _solvent(c, t["id"])
             or _funds(c, t, owner)[bucket] < amount):
         raise DomainError("Insufficient available funds or payments paused. Check cleared deposits and holds.", 409)
-    limits.check_outgoing(c, amount)
+    if kind != "settlement" or t["policy_version"] != 6:
+        limits.check_outgoing(c, amount)
     key = uid()
     c.execute("INSERT INTO allocations VALUES(?,?,?,?,?,?,?,'reserved',NULL)",
               (key, t["id"], need, owner, kind, amount, now))
@@ -282,7 +301,8 @@ def reserve_own(c, need_row, now):
     if not n["own"]:
         return
     t = _term(c, n["term"])
-    if not terms.eligible(c, n["term"], n["applicant"], now):
+    from .support import can_apply
+    if not can_apply(c, t, n["applicant"], now, n["urgent"], n["grant_amount"]):
         raise DomainError("This agreement has no available personal source.", 403)
     _reserve(c, t, n["id"], n["applicant"], "own", n["own"], now)
 
@@ -299,6 +319,14 @@ def reserve_grant(c, need_row, now):
     n = need_row
     t = _term(c, n["term"])
     _current(t)
+    if t["policy_version"] == 6:
+        from . import fair, support
+        if not (n["status"] == "open" and n["decision"] == "pending" and now < n["deadline"]
+                and 0 < n["grant_amount"] <= t["grant_cap"] and t["arrangement"] != "personal"
+                and support.can_apply(c, t, n["applicant"], now, n["urgent"], n["grant_amount"])):
+            raise DomainError("The funding roster or grant is unavailable.", 409)
+        fair.reserve(c, t, n, now)
+        return True
     if not (0 < n["grant_amount"] <= t["grant_cap"] and t["arrangement"] != "personal"
             and now < n["deadline"] and terms.eligible(c, n["term"], n["applicant"], now)
             and _solvent(c, t["id"])):
@@ -391,12 +419,13 @@ def breakdown(c, need_row, who):
 
 
 def pledge(s, who, need_id, amount, reference):
-    from .support import reviewing
+    from .support import reviewing, tick, can_apply
     with s.db.transaction(True) as c:
         now = s.now()
         old = _repeat(c, who, reference, "pledge", need_id, amount, now)
         if old:
             return old
+        tick(c, now)
         n = _need(c, need_id)
         t = _term(c, n["term"])
         if (n["own"] == n["target"] or n["applicant"] == who
@@ -405,7 +434,7 @@ def pledge(s, who, need_id, amount, reference):
         if n["status"] != "open" or now >= n["deadline"]:
             raise DomainError("The funding window is closed.", 409)
         if amount and (n["held"] or n["verification"] != "verified"
-                       or not terms.eligible(c, n["term"], n["applicant"], now)):
+                       or not can_apply(c, t, n["applicant"], now, n["urgent"], n["grant_amount"])):
             raise DomainError("Verification and any review must finish first.", 409)
         # Replace the previous reservation only on success. A failed larger amount
         # rolls back both changes, including the apparent release.
@@ -415,6 +444,9 @@ def pledge(s, who, need_id, amount, reference):
             if amount > _funded(n, _sources(c, need_id))["remaining"]:
                 raise DomainError("That amount exceeds the remaining target. Choose a new amount.", 409)
             _reserve(c, t, need_id, who, "gift", amount, now)
+        if t["policy_version"] == 6 and n["decision"] == "approved" and n["grant_amount"]:
+            from . import fair
+            fair.offer(c, t, n, now)
         from .support import notify
         notify(c, n, [n["applicant"]], "funding-"+uid(), now, "Voluntary support changed. Review the current total.")
         result = dict(state="reserved" if amount else "released", amount=amount,
@@ -426,6 +458,24 @@ def _stewards(s, c, t):
     # Circle authority alone does not grant access to a prior agreement.
     return s._stewards(c, t["circle_id"]) & {row[0] for row in c.execute(
         "SELECT user_id FROM participants WHERE term=? AND departed IS NULL AND exited IS NULL", (t["id"],))}
+
+
+def _approvers(s, c, t, owner, need, now):
+    choices = _stewards(s, c, t) - {owner}
+    if need:
+        n = _need(c, need)
+        choices = {u for u in choices if not independent.conflicted(c, n, u)}
+    if t["policy_version"] == 6:
+        from . import participation
+        choices = {u for u in choices if not participation.restricted(c, t, u)}
+        if need:
+            choices.discard(n["verifier"])
+        else:
+            enrolled = {u for u in choices if c.execute(
+                "SELECT 1 FROM factors WHERE user_id=? AND active", (u,)).fetchone()}
+            if len(enrolled) < 2:
+                choices = independent.settlement_signers(c, t, owner, now)
+    return choices
 
 
 def _destination(s, pay, c, t, who):
@@ -467,9 +517,19 @@ def _check_sources(c, t, n, rows, now):
     _current(t)
     if not _ready(n, _funded(n, rows)) or n["deadline"] <= now:
         raise DomainError("Check the funding deadline, decision, review and accepted minimum.", 409)
-    if not terms.eligible(c, t["id"], n["applicant"], now):
+    from . import fair, support
+    if not support.can_apply(c, t, n["applicant"], now, n["urgent"], n["grant_amount"]):
         raise DomainError("The applicant must remain eligible.", 409)
+    if t["policy_version"] == 6:
+        if not fair.verifier_valid(c, t, n, now):
+            raise DomainError("An eligible replacement verifier is required.", 409)
+        if any(r["kind"] == "grant" for r in rows):
+            problem = fair.blocker(c, t, n, now)
+            if problem or not fair.confirmed(c, t, n, rows, now):
+                raise DomainError(problem or "Confirm the exact, current offer first.", 409)
     for r in rows:
+        if t["policy_version"] == 6 and (r["state"] != "reserved" or r["kind"] == "own"):
+            continue
         if r["kind"] != "grant" and not terms.eligible(c, t["id"], r["owner"], now):
             raise DomainError("A funding source is no longer eligible.", 409)
     if n["decision"] == "approved":
@@ -484,6 +544,8 @@ def _new_order(s, pay, c, t, who, need, rows, now, destination_version, destinat
     _current(t)
     if not _solvent(c, t["id"]) or _paused(c,t):
         raise DomainError("Payouts paused. Check reconciliation and operator holds.", 409)
+    if destination != "bank" and t["policy_version"] == 6 and any(r["kind"] == "grant" for r in rows):
+        raise DomainError("The accepted offer specifies a bank destination.", 409)
     if destination != "bank" and (s.db.mode != "simulation" or destination != "wallet" or not need):
         raise DomainError("Wallet delivery is available only in simulation for this request.", 409)
     if s.db.mode != "simulation":
@@ -513,9 +575,51 @@ def _new_order(s, pay, c, t, who, need, rows, now, destination_version, destinat
         batches.prepare(c, key, rows, sig)
         result["intent"] = intent["id"]
     s._audit(c, t["circle_id"], who, "term.payment.finalized", key)
-    terms._notice(c, t["circle_id"], _stewards(s, c, t) - {who},
+    terms._notice(c, t["circle_id"], _approvers(s, c, t, who, need, now),
                   "A payment safety check awaits two independent approvals.", now, t["id"])
     return result
+
+
+def respond(s, who, need_id, token, accept):
+    """An authenticated response is independent of the application, vote and order."""
+    from . import fair, support
+    with s.db.transaction(True) as c:
+        now = s.now()
+        require_current(c)
+        n = _need(c, need_id)
+        if n["applicant"] != who:
+            raise DomainError("Only the recipient can answer a payout offer.", 403)
+        old = c.execute("""SELECT r.accepted FROM fair_responses r JOIN fair_offers f USING(digest)
+            WHERE f.need=? AND r.digest=? AND r.actor=?""", (need_id, token, who)).fetchone()
+        if old:
+            if bool(old[0]) != accept:
+                raise DomainError("This offer already has a response.", 409)
+            if accept and n["status"] in ("open", "finalized"):
+                t = _term(c, n["term"])
+                if (fair.latest(c, need_id)["digest"] != token or
+                        not fair.confirmed(c, t, n, _sources(c, need_id), now)):
+                    raise DomainError("Review the changed funding plan or destination.", 409)
+            return dict(accepted=accept, digest=token)
+        support.tick(c, now)
+        n = _need(c, need_id)
+        t = _term(c, n["term"])
+        offer = fair.latest(c, need_id)
+        if n["status"] == "open" and offer and token == offer["digest"] and now < offer["deadline"]:
+            dest = fair.destination(c, t, n, now)
+            rows = _sources(c, need_id)
+            if not dest or fair.instructions(t, n, rows, dest, offer["deadline"]) != offer["plan"]:
+                raise DomainError("Review the changed funding plan or destination.", 409)
+            if accept:
+                problem = fair.blocker(c, t, n, now)
+                if problem or not _ready(n, _funded(n, rows)):
+                    raise DomainError(problem or "The original minimum must be met.", 409)
+            c.execute("INSERT INTO fair_responses VALUES(?,?,?,?)", (token, who, int(accept), now))
+            support.event(c, need_id, who, "confirmed" if accept else "declined", now, token)
+            if not accept:
+                fair.cancel(c, n, now, "declined")
+            return dict(accepted=accept, digest=token)
+    # Commit synchronous expiry and its releases even when a late reply is rejected.
+    raise DomainError("This offer expired, changed or is unavailable.", 409)
 
 
 def finalize(s, pay, who, need_id, *, amount=None, destination_version=None, destination="bank"):
@@ -526,6 +630,9 @@ def finalize(s, pay, who, need_id, *, amount=None, destination_version=None, des
         if n["applicant"] != who:
             raise DomainError("Only the applicant can finalize funding.", 403)
         from . import support
+        if _term(c, n["term"])["policy_version"] == 6:
+            support.tick(c, now)
+            n = _need(c, need_id)
         support.advance(c, _term(c,n["term"]), n, now)
         n = _need(c, need_id)
         prior = c.execute("SELECT id,state,digest,amount,destination_version,destination FROM payment_orders WHERE need=? ORDER BY rowid DESC LIMIT 1",
@@ -557,6 +664,8 @@ def settle(s, pay, who, term_id, amount, reference, *, destination_version=None)
         support.tick(c, now)
         t = _term(c, term_id)
         limits.check_request(c, amount)
+        if t["policy_version"] == 6 and len(_approvers(s, c, t, who, None, now)) < 2:
+            raise DomainError("Two eligible settlement authorizers are unavailable. Your claim remains yours.", 409)
         key = _reserve(c, t, None, who, "settlement", amount, now)
         row = c.execute("SELECT * FROM allocations WHERE id=?", (key,)).fetchone()
         result = _new_order(s, pay, c, t, who, None, [row], now, destination_version)
@@ -571,7 +680,8 @@ def _intent(c, key):
 def _signers(c, order):
     return {r[0] for r in c.execute("""SELECT a.signer FROM order_signatures a JOIN factors f
         ON f.user_id=a.signer AND f.active AND f.generation=a.generation
-        WHERE a.transfer=? AND a.digest=?""", (order["id"], order["digest"]))}
+        WHERE a.transfer=? AND a.digest=? AND NOT EXISTS (SELECT 1 FROM revoked_signatures r
+        WHERE r.transfer=a.transfer AND r.signer=a.signer)""", (order["id"], order["digest"]))}
 
 
 def _validate(s, pay, c, o, now, dispatch=False, secured=False):
@@ -598,9 +708,11 @@ def _validate(s, pay, c, o, now, dispatch=False, secured=False):
         _check_sources(c, t, n, rows, now)
     elif len(rows) != 1 or rows[0]["kind"] != "settlement" or rows[0]["owner"] != o["owner"]:
         raise DomainError("This is no longer an eligible settlement.", 409)
-    eligible = _stewards(s, c, t) - {o["owner"]}
+    eligible = _approvers(s, c, t, o["owner"], o["need"], now)
     signed = _signers(c, o)
-    recorded = c.execute("SELECT COUNT(*) FROM order_signatures WHERE transfer=?", (o["id"],)).fetchone()[0]
+    recorded = c.execute("""SELECT COUNT(*) FROM order_signatures s WHERE transfer=? AND NOT EXISTS
+        (SELECT 1 FROM revoked_signatures r WHERE r.transfer=s.transfer AND r.signer=s.signer)""",
+        (o["id"],)).fetchone()[0]
     if (len(eligible) < 2 or not signed <= eligible or len(signed) != recorded
             or dispatch and len(signed) != 2):
         raise DomainError("Two current, independent approvals are required. Check for stale signatures.", 409)
@@ -626,7 +738,7 @@ def _transition(c, o, state, now, need_state=None):
             terms._notice(c, _term(c,o["term"])["circle_id"], [o["owner"]], msg, now, o["term"])
     allocation_state = "released" if state in ("failed", "cancelled") else state
     c.execute("UPDATE allocations SET state=? WHERE transfer=?", (allocation_state, o["id"]))
-    if o["need"] and _term(c, o["term"])["policy_version"] == 5:
+    if o["need"] and _term(c, o["term"])["policy_version"] in (5, 6):
         if state in ("failed", "cancelled", "paid"):
             terms.resolve_allowance(c, o["need"], state == "paid", now)
             if state != "paid":
@@ -634,7 +746,7 @@ def _transition(c, o, state, now, need_state=None):
         c.execute("UPDATE needs SET status=? WHERE id=?", (need_state or state, o["need"]))
 
 
-def _complete(s, c, o, event, now):
+def _complete(s, c, o, event, now, settled=None):
     if o["state"] not in ("finalized", "submitted", "uncertain"):
         raise DomainError("This payment has already closed.", 409)
     recipients = {o["owner"]}
@@ -650,6 +762,8 @@ def _complete(s, c, o, event, now):
         _entry(c, event, o["term"], o["owner"], "received", o["amount"], o["id"], now)
     _transition(c, o, "paid", now)
     t = _term(c, o["term"])
+    if t["policy_version"] == 6:
+        c.execute("INSERT INTO fair_settlements VALUES(?,?,?)", (o["id"], settled if settled is not None else now, now))
     terms._notice(c, t["circle_id"], recipients - {o["owner"]},
                   "A payment you participated in has settled.", now, t["id"])
     s._audit(c, t["circle_id"], o["owner"], "term.payment.confirmed", o["id"])
@@ -661,7 +775,13 @@ def sign(s, pay, who, transfer_id, signature):
         now = s.now()
         o = _order(c, transfer_id)
         t = _term(c, o["term"])
-        if who not in _stewards(s, c, t) - {o["owner"]}:
+        if t["policy_version"] == 6:
+            from . import support
+            support.tick(c, now)
+            o = _order(c, transfer_id)
+            t = _term(c, o["term"])
+        if who not in _approvers(s, c, t, o["owner"], o["need"], now) or c.execute(
+                "SELECT 1 FROM revoked_signatures WHERE transfer=? AND signer=?", (transfer_id, who)).fetchone():
             raise DomainError("An independent steward must authorize this payment.", 403)
         if signature != o["digest"]:
             raise DomainError("Review the current payment details.", 409)
@@ -699,7 +819,7 @@ def cancel(s, pay, who, transfer_id):
         if who != o["owner"]:
             raise DomainError("Only the recipient may cancel finalized funding.", 403)
         if o["state"] != "cancelled":
-            if o["need"] and _need(c, o["need"])["held"]:
+            if o["need"] and _need(c, o["need"])["held"] and _term(c, o["term"])["policy_version"] == 5:
                 raise DomainError("Review must resolve the payment hold first.", 409)
             _cancel(c, o, "cancelled", s.now())
             s._audit(c, _term(c, o["term"])["circle_id"], who, "term.payment.cancelled", transfer_id)
@@ -709,6 +829,16 @@ def cancel(s, pay, who, transfer_id):
 def tick(c, now):
     """Release only when no external delivery is possible."""
     require_current(c)
+    # Previously eligible signers can lose their authority while an order is
+    # queued. Preserve the instruction and require actual replacements.
+    for o in c.execute("""SELECT o.* FROM payment_orders o JOIN terms t ON t.id=o.term
+            WHERE o.state='queued' AND t.policy_version=6 AND EXISTS(
+            SELECT 1 FROM revoked_signatures r WHERE r.transfer=o.id)""").fetchall():
+        if len(_signers(c, o)) < 2:
+            i = _intent(c, o["id"])
+            if i and i["sent"] is None and i["state"] == "queued":
+                c.execute("UPDATE intents SET state='draft' WHERE id=?", (i["id"],))
+                c.execute("UPDATE payment_orders SET state='finalized' WHERE id=?", (o["id"],))
     for o in c.execute("""SELECT * FROM payment_orders WHERE need IS NULL
                 AND state IN ('finalized','queued') AND created<=? LIMIT 100""", (now-72*3600,)).fetchall():
         _cancel(c, o, "expired", now)
@@ -727,6 +857,17 @@ def authorize_claim(pay, c, link, now):
     require_current(c)
     if link["transfer"]:
         o = _order(c, link["transfer"])
+        t = _term(c, o["term"])
+        if t["policy_version"] == 6:
+            from . import support, fair
+            support.tick(c, now)
+            o = _order(c, link["transfer"])
+            if o["state"] != "queued":
+                return False
+            if o["need"]:
+                n = _need(c, o["need"])
+                if n["grant_amount"] and fair.blocker(c, t, n, now):
+                    return False
         if o["need"] and _need(c, o["need"])["held"]:
             return False
         _validate(pay.s, pay, c, o, now, dispatch=True)
@@ -736,6 +877,12 @@ def authorize_claim(pay, c, link, now):
 def collection_open(c, link, owner, now):
     """Only an already transmitted invoice can settle after departure or expiry."""
     require_current(c)
+    t = _term(c, link["term"])
+    if t["policy_version"] == 6:
+        from . import participation
+        terms.tick(c, now)
+        if not c.execute("SELECT 1 FROM topups WHERE id=?", (link["intent"],)).fetchone():
+            return participation.can_deposit(c, _term(c, link["term"]), owner, now)
     return terms.eligible(c, link["term"], owner, now)
 
 
@@ -768,7 +915,7 @@ def _return(c, o, event, amount, now):
     for i, r in enumerate(rows):
         part = portions[i][0] + (i in extras)
         t = _term(c, o["term"])
-        locked = part if r["kind"] == "grant" and t["policy_version"] == 5 and not _released(c,t,r["owner"],now) else 0
+        locked = part if r["kind"] == "grant" and t["policy_version"] in (5, 6) and not _released(c,t,r["owner"],now) else 0
         _entry(c, event, o["term"], r["owner"], r["kind"], part, o["id"], now, locked)
     if amount == original:
         _transition(c, o, "reversed", now)
@@ -797,8 +944,8 @@ def post_provider(pay, c, link, i, e):
             _return(c, o, event, e["gross"], now)
         else:
             batches.verify(pay, c, i, o["id"], "captured")
-            _complete(pay.s, c, o, event, now)
-        if t["policy_version"] == 5:
+            _complete(pay.s, c, o, event, now, e["occurred"])
+        if t["policy_version"] in (5, 6):
             charge(pay, c, i, event, e["fee"], now)
         else:
             _entry(c, event, t["id"], "#fee", "unallocated_fee", -e["fee"], key, now)
@@ -819,8 +966,12 @@ def view(s, pay, who, term_id, page=1):
         t = _term(c, term_id)
         mine = _funds(c, t, who)
         active = member["active"] and member["departed"] is None
+        if t["policy_version"] == 6:
+            from .participation import restricted
+            if restricted(c, t, who):
+                active = False
         shared = _pool(c, t) if active else dict(balance=0, available=0, reserved=0, protected=0)
-        steward = who in _stewards(s, c, t)
+        steward = who in _stewards(s, c, t) and active
         payments = []
         for row in c.execute("""SELECT o.*,u.name,d.suffix FROM payment_orders o JOIN users u ON u.id=o.owner
             LEFT JOIN destinations d ON d.id=o.dest WHERE o.term=? AND (o.owner=? OR ?)
@@ -850,7 +1001,10 @@ def view(s, pay, who, term_id, page=1):
                                             (row["id"],))),
                 digest=row["digest"], signatures=len(signed),
                 signed=who in signed, can_cancel=not restored and not held and applicant and row["state"] in ("finalized", "queued"),
-                can_sign=bool(not restored and not held and steward and not applicant and who not in signed and state == "finalized")))
+                can_sign=bool(not restored and not held and steward and not applicant and who not in signed
+                    and state == "finalized" and who in _approvers(s, c, t, row["owner"], row["need"], now)
+                    and not c.execute("SELECT 1 FROM revoked_signatures WHERE transfer=? AND signer=?",
+                                      (row["id"], who)).fetchone())))
         history = [dict(r) for r in c.execute("""SELECT kind,amount,state,created AS at,need FROM allocations
             WHERE term=? AND owner=? ORDER BY created DESC,rowid DESC LIMIT ? OFFSET ?""",
             (term_id, who, *page_params))]
@@ -868,7 +1022,7 @@ def view(s, pay, who, term_id, page=1):
             if r["fee"] is not None:
                 net = max(0, r["amount"] - r["fee"])
                 r["net"] = net
-                if t["policy_version"] == 5:
+                if t["policy_version"] in (5, 6):
                     commitment = c.execute("""SELECT COALESCE(SUM(locked),0) FROM ownership_entries
                         WHERE source=? AND owner=? AND kind='deposit'""", (r["id"],who)).fetchone()[0]
                     r["personal"] = net - commitment
@@ -888,10 +1042,10 @@ def view(s, pay, who, term_id, page=1):
             for payment in payments:
                 payment["can_sign"] = False
         mine["wallet_total"] = c.execute("""SELECT COALESCE(SUM(b.balance),0) FROM ownership_totals b
-            JOIN terms t ON t.id=b.term WHERE b.owner=? AND t.policy_version=5""", (who,)).fetchone()[0]
+            JOIN terms t ON t.id=b.term WHERE b.owner=? AND t.policy_version IN (5,6)""", (who,)).fetchone()[0]
         mine["commitments"] = [dict(r) for r in c.execute("""SELECT b.term,c.name AS circle,t.version,b.committed
             FROM ownership_totals b JOIN terms t ON t.id=b.term JOIN circles c ON c.id=t.circle_id
-            WHERE b.owner=? AND b.committed>0 AND t.policy_version=5
+            WHERE b.owner=? AND b.committed>0 AND t.policy_version IN (5,6)
             ORDER BY b.committed DESC,t.id LIMIT 20""", (who,))]
         mine["wallet_available"] = sum(max(0,r["spendable"]) for r in _wallet(c, who, term_id))
         mine["released"] = c.execute("""SELECT COALESCE(-SUM(locked),0) FROM ownership_entries
@@ -902,15 +1056,49 @@ def view(s, pay, who, term_id, page=1):
                 LEFT JOIN term_intents x ON x.transfer=a.transfer LEFT JOIN intents i ON i.id=x.intent
                 WHERE a.term=? AND a.owner=? AND a.state IN ('submitted','uncertain')
                 ORDER BY a.created LIMIT 25""", (term_id,who))]
+        if t["policy_version"] == 6:
+            for a in c.execute("""SELECT a.amount,o.id,o.created,n.deadline FROM allocations a
+                    JOIN payment_orders o ON a.transfer=o.id LEFT JOIN needs n ON n.id=o.need
+                    WHERE a.term=? AND a.owner=? AND a.state='finalized'""", (term_id, who)):
+                mine["holds"].append(dict(amount=a["amount"], reviewer="Payment authorizers",
+                    due=a["deadline"] or a["created"]+72*3600, reason="Finalized order "+a["id"]))
         if restored:
             mine["available"] = mine["wallet_available"] = mine["committed_available"] = shared["available"] = 0
-        return dict(**mine, pending=pending, receipts=receipts[:PAGE_SIZE], shared_total=shared["balance"],
+        dependency = ""
+        if t["policy_version"] == 6:
+            if not supported:
+                dependency = "Provider cannot settle member accounts."
+            elif not dest or not dest["reviewed"]:
+                dependency = "A verified destination and an independent destination reviewer are required."
+            elif len(_approvers(s, c, t, who, None, now)) < 2:
+                dependency = "Two eligible settlement authorizers are unavailable. Your claim remains yours."
+            elif budget["available"] < fee_cap:
+                dependency = "Waiting for sponsor payment fee coverage."
+            elif blocked:
+                dependency = "Payment safety or reconciliation review is required."
+        return dict(**mine, settlement_blocker=dependency, pending=pending, receipts=receipts[:PAGE_SIZE], shared_total=shared["balance"],
             shared_available=shared["available"], shared_reserved=shared["reserved"],
             shared_protected=shared["protected"], mode=s.db.mode, payments=payments[:PAGE_SIZE],
             history=history[:PAGE_SIZE], page=page, more=max(map(len, (payments, history, receipts))) > PAGE_SIZE,
-            blocked=blocked, can_settle=bool(mine["available"] and not blocked),
+            blocked=blocked, can_settle=bool(mine["available"] and not blocked and not dependency),
             sponsor_available=budget["available"], fee_cap=fee_cap,
             destination=dest, restored=restored, provider_supported=supported, payout_supported=supported and budget["available"] >= fee_cap)
+
+
+def settlement_work(s, who):
+    from . import support
+    with support.current_view(s) as (c, now):
+        items = []
+        for row in c.execute("""SELECT o.*,u.name,d.suffix FROM payment_orders o JOIN terms t ON t.id=o.term
+                JOIN independent_staff i ON t.circle_id=i.circle JOIN users u ON u.id=o.owner
+                LEFT JOIN destinations d ON d.id=o.dest WHERE i.actor=? AND i.available
+                AND i.duty IN ('settlement1','settlement2') AND t.policy_version=6 AND o.need IS NULL
+                AND o.state='finalized' ORDER BY o.created""", (who,)):
+            t = _term(c, row["term"])
+            if who in _approvers(s, c, t, row["owner"], None, now) and who not in _signers(c, row):
+                items.append(dict(id=row["id"], digest=row["digest"], amount=row["amount"], suffix=row["suffix"],
+                                  beneficiary=row["name"], destination_version=row["destination_version"]))
+        return dict(items=items)
 
 
 class Pledge(Contribution):
@@ -929,6 +1117,18 @@ class Settlement(Contribution):
 
 def add_routes(app, s, pay, auth, sensitive):
     router = APIRouter(prefix="/api")
+
+    @router.post("/needs/{key}/confirm")
+    def confirm(key: str, data: Signed, user=Depends(sensitive)):
+        return respond(s, user["id"], key, data.digest, True)
+
+    @router.post("/needs/{key}/decline")
+    def decline(key: str, data: Signed, user=Depends(sensitive)):
+        return respond(s, user["id"], key, data.digest, False)
+
+    @router.get("/settlement-queue")
+    def settlement_queue(user=Depends(auth)):
+        return settlement_work(s, user["id"])
 
     @router.get("/terms/{term}/money")
     def balances(term: str, page: int = Query(1, ge=1, le=100000), user=Depends(auth)):

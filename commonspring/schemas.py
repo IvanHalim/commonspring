@@ -177,7 +177,9 @@ class Urgency(Model):
 
 
 class Decision(Body):
-    remedy: Literal["explanation", "correction", "reconsideration", "hide", "restore", "suspend", "reinstate", "review_again", "invalid_vote"]
+    remedy: Literal["explanation", "correction", "reconsideration", "hide", "restore", "suspend", "reinstate", "review_again", "invalid_vote", "material_conflict",
+                    "allow_relief", "decline_relief", "incident", "excused", "unsubstantiated"]
+    exceptions_checked: bool = Field(default=False, strict=True)
 
 
 class Empty(Model):

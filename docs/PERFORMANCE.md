@@ -1,5 +1,7 @@
 # Local performance evidence for v0.5
 
+Historical data only. Policy 6 adds checks across participants, due months, live reviews and payment authorities. Some views take a writer lock to enforce deadlines. No v0.6 throughput or latency conclusion follows from these older measurements. Benchmark the intended term lengths and catch-up backlog separately before any capacity decision.
+
 Measured on 17 December 2026 with CPython 3.15.2 and SQLite 3.54.1 on Apple arm64 macOS 13.4 with eight logical CPUs. Run from the project root in a development shell with no deployment environment settings.
 
 ```sh

@@ -120,7 +120,7 @@ def add_routes(app, service, auth, sensitive):
 
     def step_handler(step, model):
         def handle(case: str, data: model, request: Request, user=Depends(auth)):
-            if step in ("hold", "release", "decide", "complete"):
+            if step in ("hold", "release", "decide", "complete", "triage", "rule-conflict"):
                 with service.db.transaction() as conn:
                     if service._case(conn, case)["link_kind"] in ("need", "term"):
                         sensitive(request, user)
@@ -129,6 +129,7 @@ def add_routes(app, service, auth, sensitive):
 
     for step, model in (("acknowledge",Empty), ("statement",Statement), ("urgency",Urgency),
                         ("hold",Body), ("release",Body), ("challenge",Body), ("decide",Decision), ("complete",Body),
-                        ("appeal",Body), ("rule-conflict",ConflictRuling), ("escalate",Body), ("retry",Empty)):
+                        ("appeal",Body), ("rule-conflict",ConflictRuling), ("escalate",Body), ("retry",Empty),
+                        ("triage",Body)):
         router.add_api_route("/cases/{case}/"+step, step_handler(step,model), methods=["POST"], name="case_"+step)
     app.include_router(router)

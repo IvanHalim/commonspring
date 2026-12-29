@@ -1,4 +1,12 @@
-# One-circle rehearsal and pilot gates
+# Policy 6 rehearsal limits
+
+**Simulation only, 30 December 2026.** Use the [fresh demo](../README.md) and [staffing instructions](OPERATIONS.md). Before activating, inspect each person's budget and the earliest achievable tier. Three full months ending exactly at expiry give no usable ordinary tier under default rules. Do not promise ordinary funding in that window. Plan enough time for a decision, exemptions, confirmation and payment. Exercise an emergency, missed obligation, independent appeal and exit in the [browser fixture](../tests/browser_fair.py).
+
+The fixed pilot still limits seats, funds, commitments, requests and outgoing aid. Its Rp100,000 commitment and Rp200,000 request limits are tighter than the [one-year comparison](SCENARIOS.md). That experiment uses the general synthetic environment with the normal controls enabled. Never disable a pilot ceiling to reproduce it. The applicant pays zero under policy 6. With ten members at most nine fund a single applicant. At a Rp20,000 individual maximum that means at most Rp180,000 before other limits. A first-tier allowance of Rp100,000 lowers that to Rp99,999 in nine equal shares.
+
+Check the [readiness register](READINESS.md) before considering any external operation. No evidence here authorizes one.
+
+## Historical policy 5 rehearsal and pilot gates
 
 **Status on 17 December 2026** — synthetic rehearsal only. All real appointments, independent approval, custody, identity controls, escalation channels and provider permissions remain unassigned or unverified. [Readiness register](READINESS.md) · [Custody decisions](CUSTODY.md)
 

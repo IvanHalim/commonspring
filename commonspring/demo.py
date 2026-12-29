@@ -5,6 +5,7 @@ from copy import copy
 from types import SimpleNamespace
 
 from .schemas import AidRequest, CaseFile, CircleCreate, Profile, Register
+from . import independent
 
 PASSWORD = "CommonspringDemo1!"
 ACCOUNTS = [
@@ -14,6 +15,12 @@ ACCOUNTS = [
     {"name": "Ben Hartono", "email": "ben@commonspring.test", "role": "Member"},
     {"name": "Sari Lestari", "email": "sari@commonspring.test", "role": "Member"},
     {"name": "Lila Dewi", "email": "lila@commonspring.test", "role": "Steward"},
+]
+EXTERNAL = [
+    {"name": name, "email": duty + "@commonspring.test", "role": role}
+    for duty, name, role in zip(independent.DUTIES, ("Ayu", "Rudi", "Indah", "Dini", "Adi"),
+                               ("Independent primary", "Independent backup", "Independent appeal",
+                                "Settlement authorizer 1", "Settlement authorizer 2"))
 ]
 
 
@@ -40,6 +47,10 @@ def _populate(service):
     circle = service.create_circle(maya, CircleCreate(
         name="Tangerang Neighbors", description="A small circle of neighbors building a little more breathing room, together.",
         version=2, accept_rules=True))["id"]
+    staff = [service.register(Register(name=a["name"], email=a["email"], password=PASSWORD))["id"]
+             for a in EXTERNAL]
+    with service.db.transaction(write=True) as conn:
+        independent.configure(conn, circle, *staff, service.now())
     for user in [nadia, arif, ben, sari, lila]:
         token = service.create_invite(maya, circle)["token"]
         service.join(user, token, 2)
@@ -104,4 +115,4 @@ def demo_accounts(db):
     if not is_demo(db):
         return []
     with db.transaction() as conn:
-        return [a for a in ACCOUNTS if conn.execute("SELECT 1 FROM users WHERE email=?", (a["email"],)).fetchone()]
+        return [a for a in ACCOUNTS + EXTERNAL if conn.execute("SELECT 1 FROM users WHERE email=?", (a["email"],)).fetchone()]

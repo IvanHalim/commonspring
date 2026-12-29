@@ -54,14 +54,14 @@ class Database:
                         raise
                     time.sleep(.025)
             # SQLite's table rebuild protocol requires these on the upgrade
-            # connection only. Check all references before publishing schema 5.
+            # connection only. Check all references before publishing the upgraded schema.
             conn.execute("PRAGMA foreign_keys=OFF")
             conn.execute("PRAGMA legacy_alter_table=ON")
             conn.execute("BEGIN IMMEDIATE")
             try:
                 current = conn.execute("PRAGMA user_version").fetchone()[0]
                 preflight(conn)
-                if current not in (0, 1, 2, 3, 4, 5):
+                if current not in (0, 1, 2, 3, 4, 5, 6):
                     raise RuntimeError("This database belongs to a newer Commonspring version.")
                 root = Path(__file__).parent
                 if current == 0:
@@ -88,7 +88,11 @@ class Database:
                     for part in ("005a.sql", "005b.sql", "005c.sql"):
                         self._script(conn, root / "migrations" / part)
                     conn.execute("PRAGMA user_version=5")
-                if current<5 and conn.execute("PRAGMA foreign_key_check").fetchone():
+                if current < 6:
+                    for part in ("006a.sql", "006b.sql", "006c.sql"):
+                        self._script(conn, root / "migrations" / part)
+                    conn.execute("PRAGMA user_version=6")
+                if current<6 and conn.execute("PRAGMA foreign_key_check").fetchone():
                     raise RuntimeError("Upgrade found an inconsistent reference.")
                 bound = conn.execute("SELECT mode,account FROM environment").fetchone()
                 if tuple(bound) != (self.mode,self.account):

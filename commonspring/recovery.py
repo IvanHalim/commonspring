@@ -104,7 +104,7 @@ def _stage(path, image):
     with closing(sqlite3.connect(path)) as c:
         check(c)
         c.execute("PRAGMA journal_mode=DELETE")
-        if c.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5):
+        if c.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5, 6):
             raise ValueError("Upgrade a separate historical simulation copy before using protected restore.")
 
 
@@ -212,7 +212,7 @@ def _checkpoint(c, state, changed):
 
 def durable_commit(c, *, changed=True):
     """Fail closed on disabled protection or damaged/offline evidence storage."""
-    if c.execute("PRAGMA user_version").fetchone()[0] != 5:
+    if c.execute("PRAGMA user_version").fetchone()[0] not in (5, 6):
         c.commit()
         return
     state = _state(c)

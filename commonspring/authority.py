@@ -107,8 +107,18 @@ class Authority:
     def _membership_changed(self, conn, circle, target, steward_change):
         conn.execute("DELETE FROM reviewers WHERE circle_id=? AND user_id=?", (circle, target))
         self._reassign_reviewer(conn, circle, target)
+        self._revoke_actions(conn, circle, target, steward_change)
+
+    @staticmethod
+    def _revoke_actions(conn, circle, target, steward_change):
         if steward_change:
-            conn.execute("UPDATE intents SET state='stale' WHERE circle_id=? AND kind='payout' AND sent IS NULL AND state IN ('draft','queued')",(circle,))
+            # Policy six rechecks the affected authorizers at the dispatch boundary.
+            policy_filter = ""
+            if conn.execute("PRAGMA user_version").fetchone()[0] >= 6:
+                policy_filter = """ AND NOT EXISTS (SELECT 1 FROM term_intents x JOIN terms t ON t.id=x.term
+                    WHERE x.intent=intents.id AND t.policy_version=6)"""
+            conn.execute("""UPDATE intents SET state='stale' WHERE circle_id=? AND kind='payout'
+                AND sent IS NULL AND state IN ('draft','queued')""" + policy_filter,(circle,))
             conn.execute("UPDATE destinations SET reviewer=NULL WHERE circle_id=? AND reviewer=?",(circle,target))
             conn.execute("DELETE FROM fee_approvals WHERE signer=? AND circle_id=?",(target,circle))
             conn.execute("DELETE FROM correction_signatures WHERE signer=? AND finding IN (SELECT id FROM findings WHERE circle_id=?)",(target,circle))
