@@ -1,7 +1,7 @@
-"""Procedural corrections for agreement-linked cases, using the existing review pool."""
+"""Procedural corrections for agreement-linked cases, under their accepted review policy."""
 from datetime import datetime, timedelta, timezone
 
-from . import money, support
+from . import independent, money, support
 from .db import require_current
 from .domain import DomainError
 from .support import check
@@ -26,7 +26,7 @@ def due(start, urgency):
 def link(c, user, circle, kind, key):
     n = support.get(c, key) if kind == "need" else None
     t = support.get_term(c, n["term"] if n else key)
-    check(t["policy_version"] == 5 and t["circle_id"] == circle, "Linked record unavailable.", 404)
+    check(t["policy_version"] in (5, 6) and t["circle_id"] == circle, "Linked record unavailable.", 404)
     live = support.participant(c, t, user)
     if n:
         people = money.parties(c, key) | {n["applicant"]}
@@ -36,6 +36,8 @@ def link(c, user, circle, kind, key):
         people.update(r[0] for r in c.execute("SELECT voter FROM electorate WHERE need=? AND choice IS NOT NULL", (key,)))
         people.update(r[0] for r in c.execute("""SELECT actor FROM need_events WHERE need=?
             AND event IN ('verify','more','deny','recuse')""", (key,)))
+        people.update(r[0] for r in c.execute("""SELECT s.signer FROM order_signatures s
+            JOIN payment_orders o ON o.id=s.transfer WHERE o.need=?""", (key,)))
         return people
     check(live or c.execute("""SELECT 1 FROM participants WHERE term=? AND user_id=? UNION ALL
           SELECT 1 FROM term_acceptances WHERE term=? AND user_id=?""", (key, user, key, user)).fetchone()
@@ -73,6 +75,10 @@ def hold(c, row, reviewer, action, note, now):
     require_current(c)
     check(row["link_kind"] == "need" and row["stage"] in ("reviewing", "decided"),
           "A linked request in active review is required.")
+    if independent.linked(c, row):
+        current = c.execute("SELECT * FROM cases WHERE id=?", (row["id"],)).fetchone()
+        check(current["stage"] in ("reviewing","decided") and independent.has_access(c, current, reviewer, now),
+              "Only the assigned independent reviewer can change a hold.", 403)
     check(len(note) >= 10, "Record the risk or the evidence clearing it.")
     key = row["link_id"]
     n = support.get(c, key)
@@ -80,6 +86,7 @@ def hold(c, row, reviewer, action, note, now):
         check(n["status"] in ("open", "finalized"), "Payment is closed or has already been submitted.")
         check(c.execute("INSERT OR IGNORE INTO safety_holds VALUES(?,?,?,?,?,NULL)",
                         (row["id"], key, reviewer, note, now)).rowcount, "A hold was already recorded in this case.")
+        independent.scope_hold(c, row, n, now)
     else:
         check(c.execute("UPDATE safety_holds SET released=? WHERE case_id=? AND released IS NULL",
                         (now, row["id"])).rowcount, "This case has no unresolved hold.")

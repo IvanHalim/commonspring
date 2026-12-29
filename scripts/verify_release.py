@@ -57,7 +57,7 @@ def check_startup(root, temp):
             deadline = time.monotonic()+240
             while time.monotonic()<deadline and server.poll() is None:
                 try:
-                    if json.loads(get("/api/health")) == {"status":"ok","version":"0.5.0","money_mode":"simulation"}:
+                    if json.loads(get("/api/health")) == {"status":"ok","version":"0.6.0","money_mode":"simulation"}:
                         break
                 except (OSError,URLError):
                     time.sleep(.25)
@@ -76,9 +76,9 @@ def check_startup(root, temp):
             schema=json.loads(get("/api/openapi.json"))
             assert "/api/needs/{key}/opt-out" in schema["paths"]
             assert not any("veto" in route for route in schema["paths"])
-            draft=json.loads(get("/api/circles/"+circle+"/terms",{"ends":int(time.time())+30*86400},who["csrf_token"]))
+            draft=json.loads(get("/api/circles/"+circle+"/terms",{"policy_version":6,"ends":int(time.time())+30*86400},who["csrf_token"]))
             item=json.loads(get("/api/terms/"+draft["id"]))["term"]
-            assert item["policy_version"]==5 and item["voting_hours"]==168 and item["opt_out_hours"]==48
+            assert item["policy_version"]==6 and item["voting_hours"]==168 and item["opt_out_hours"]==48
             print("Extracted bootstrap served the UI, authenticated demo, reconciled fund and simulator.",flush=True)
         finally:
             if server.poll() is None:
@@ -113,11 +113,14 @@ def verify(path):
             return subprocess.run([str(python),*args],cwd=root,**kwargs)
         run("-m","pip","install","--disable-pip-version-check","-q","-r","requirements-dev.txt",check=True)
         run("-m","pip","check",check=True)
+        trial=run("scripts/five_members.py",capture_output=True,text=True,check=True)
+        assert json.loads(trial.stdout)==json.loads((root/"docs"/"five_members.json").read_text())
+        print("Reproduced all eight synthetic five-member outcomes from the extraction.",flush=True)
         run("-m","unittest","discover","-s","tests","-t",".","-q",check=True)
         dest=temp/"backup.sqlite3"
         run("scripts/backup.py",str(dest),check=True)
         with sqlite3.connect(dest) as conn:
-            assert conn.execute("PRAGMA user_version").fetchone()[0]==5
+            assert conn.execute("PRAGMA user_version").fetchone()[0]==6
             assert conn.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
             assert conn.execute("PRAGMA foreign_key_check").fetchall()==[]
             assert conn.execute("SELECT restored FROM environment").fetchone()[0] is not None

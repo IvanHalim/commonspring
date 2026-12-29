@@ -235,26 +235,18 @@ class Service(Authority, Community, Cases, Governance):
         with self.db.transaction(write=True) as conn:
             circle = self._access(conn, user_id, circle_id)
             members = conn.execute("SELECT user_id,role FROM memberships WHERE circle_id=? AND active=1", (circle_id,)).fetchall()
-            if circle["role"] == "steward" and len(members) > 1 and sum(m["role"] == "steward" for m in members) < 2:
+            current = conn.execute("""SELECT t.policy_version FROM terms t JOIN participants p ON t.id=p.term
+                WHERE t.circle_id=? AND p.user_id=? AND t.state IN ('active','ended')
+                ORDER BY t.version DESC LIMIT 1""", (circle_id,user_id)).fetchone()
+            if (circle["role"] == "steward" and len(members) > 1
+                    and sum(m["role"] == "steward" for m in members) < 2
+                    and (not current or current[0] != 6)):
                 raise DomainError("Appoint another steward before leaving so the remaining members can manage the circle.", 409)
-            reqs = conn.execute("SELECT id FROM requests WHERE circle_id=? AND applicant_id=? AND status IN ('voting','approved','unfunded')", (circle_id, user_id)).fetchall()
-            for req in reqs:
-                if self.in_flight(conn,req["id"]):
-                    continue
-                conn.execute("UPDATE requests SET status='withdrawn',decision_reason='Applicant left the circle.',decided_at=? WHERE id=?", (self.now(), req["id"]))
-                self._audit(conn, circle_id, user_id, "request.withdrawn", req["id"])
             from . import terms, support
-            support.depart(conn, circle_id, user_id, self.now())
-            terms.membership_left(conn, circle_id, user_id, self.now())
-            conn.execute("UPDATE memberships SET active=0 WHERE circle_id=? AND user_id=?", (circle_id, user_id))
-            conn.execute("""UPDATE eligible_voters SET revoked=1 WHERE user_id=? AND request_id IN
-                (SELECT id FROM requests WHERE circle_id=? AND status='voting')""", (user_id, circle_id))
-            self._membership_changed(conn, circle_id, user_id, circle["role"] == "steward")
-            # Revoke outstanding invitations if the circle has no remaining members.
-            if len(members) == 1:
-                conn.execute("DELETE FROM invites WHERE circle_id=? AND used_by IS NULL", (circle_id,))
-            self._audit(conn, circle_id, user_id, "member.left")
-            self._notify(conn, circle_id, "A member left. Existing voting rosters remain fixed.")
+            now = self.now()
+            terms.membership_left(conn, circle_id, user_id, now)
+            support.depart(conn, circle_id, user_id, now)
+            close_membership(conn, circle_id, user_id, now, service=self)
         return {"ok": True}
 
     def contribute(self, user_id, circle_id, amount, reference):
@@ -429,7 +421,7 @@ class Service(Authority, Community, Cases, Governance):
     def notifications(self, user_id):
         with self.db.transaction() as conn:
             rows = conn.execute("""SELECT n.*,d.state AS delivery_state FROM notifications n
-                LEFT JOIN deliveries d ON d.id=n.id JOIN memberships m ON
+                LEFT JOIN deliveries d ON d.id=n.id LEFT JOIN memberships m ON
                 m.circle_id=n.circle_id AND m.user_id=n.user_id
                 LEFT JOIN cases c ON c.id=n.case_id LEFT JOIN requests r ON r.id=n.request_id
                 WHERE n.user_id=? AND (
@@ -440,10 +432,20 @@ class Service(Authority, Community, Cases, Governance):
                     AND (n.operation IS NULL OR (n.operation='correction' AND m.role='steward')
                          OR (n.operation='reconsideration' AND r.applicant_id=m.user_id)))
                 OR (n.case_id IS NOT NULL AND (n.user_id IN (c.filer,c.respondent) OR
-                    (m.active=1 AND m.role='member' AND (c.reviewer=n.user_id OR EXISTS
+                    ((m.active=1 AND m.role='member' OR EXISTS
+                         (SELECT 1 FROM independent_staff s WHERE s.actor=n.user_id AND s.circle=n.circle_id AND s.available))
+                      AND (c.reviewer=n.user_id OR EXISTS
                         (SELECT 1 FROM review_challenges x WHERE x.case_id=c.id AND x.checker=n.user_id AND x.state='pending'))))))
                 ORDER BY n.created_at DESC,n.rowid DESC LIMIT 100""", (user_id,))
-            return [dict(r) for r in rows]
+            items = []
+            for r in rows:
+                if r["case_id"]:
+                    try:
+                        self._case_role(conn, self._case(conn, r["case_id"]), user_id)
+                    except DomainError:
+                        continue
+                items.append(dict(r))
+            return items
 
     def read_notifications(self, user_id):
         with self.db.transaction(write=True) as conn:
@@ -553,3 +555,43 @@ class Service(Authority, Community, Cases, Governance):
             data["mode"] = self.db.mode
             data["server_time"] = self.now()
             return data
+
+def close_membership(c, circle, who, now, *, service=None):
+    """Close once, including when an exit notice matures in a background job."""
+    member = c.execute("SELECT role FROM memberships WHERE circle_id=? AND user_id=? AND active",
+                       (circle,who)).fetchone()
+    if not member:
+        return
+    def audit(event,target=None):
+        c.execute("INSERT INTO audit_events VALUES(?,?,?,?,?,?,?)",
+                  (uid(),circle,who,event,target,"{}",now))
+    for key, in c.execute("""SELECT id FROM requests WHERE circle_id=? AND applicant_id=?
+        AND status IN ('voting','approved','unfunded')""", (circle,who)).fetchall():
+        if not Service.in_flight(c,key):
+            c.execute("""UPDATE requests SET status='withdrawn',decision_reason='Applicant left the circle.',
+                decided_at=? WHERE id=?""", (now,key))
+            audit("request.withdrawn",key)
+    c.execute("UPDATE memberships SET active=0 WHERE circle_id=? AND user_id=?", (circle,who))
+    c.execute("""UPDATE eligible_voters SET revoked=1 WHERE user_id=? AND request_id IN
+        (SELECT id FROM requests WHERE circle_id=? AND status='voting')""", (who,circle))
+    if service:
+        service._membership_changed(c,circle,who,member["role"]=="steward")
+    else:
+        # Only existing members can have volunteer duties. Unassign and escalate
+        # their old cases without opening encrypted submissions in a worker.
+        c.execute("DELETE FROM reviewers WHERE circle_id=? AND user_id=?", (circle,who))
+        c.execute("""UPDATE cases SET stage='escalated' WHERE circle_id=? AND id IN
+            (SELECT case_id FROM review_challenges WHERE checker=? AND state='pending')""",(circle,who))
+        c.execute("""UPDATE review_challenges SET checker=NULL WHERE checker=? AND state='pending'
+            AND case_id IN (SELECT id FROM cases WHERE circle_id=?)""",(who,circle))
+        c.execute("""UPDATE review_challenges SET state='recused' WHERE state='pending'
+            AND case_id IN (SELECT id FROM cases WHERE circle_id=? AND reviewer=?)""",(circle,who))
+        c.execute("""UPDATE cases SET reviewer=NULL,stage=CASE WHEN stage='closed' THEN stage ELSE 'escalated' END,
+            remedy=CASE WHEN stage='closed' THEN remedy ELSE '' END WHERE circle_id=? AND reviewer=?""",(circle,who))
+        Authority._revoke_actions(c,circle,who,member["role"]=="steward")
+    peers = c.execute("SELECT user_id FROM memberships WHERE circle_id=? AND active",(circle,)).fetchall()
+    if not peers:
+        c.execute("DELETE FROM invites WHERE circle_id=? AND used_by IS NULL",(circle,))
+    audit("member.left")
+    c.executemany("INSERT INTO notifications(id,user_id,circle_id,message,created_at) VALUES(?,?,?,?,?)",
+        [(uid(),u,circle,"A member left. Existing voting rosters remain fixed.",now) for u, in peers])

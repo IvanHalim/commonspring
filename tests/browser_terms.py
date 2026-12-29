@@ -28,7 +28,7 @@ def setup(folder):
     app = create_app(Path(folder) / "demo.sqlite3", demo=True, clock=clock)
     service = app.state.service
     with service.db.transaction(True) as db:
-        users = {email.split("@")[0]: key for key, email in db.execute("SELECT id,email FROM users")}
+        users = {email.split("@")[0]: key for key, email in db.execute("SELECT id,email FROM users WHERE id IN (SELECT user_id FROM memberships WHERE active)")}
     keys = {}
     for name, member in users.items():
         key = service.protection.start(member, PASSWORD)["secret"]
@@ -103,6 +103,7 @@ def run_ui(base, browser, clock, keys, app):
 
     steward, applicant, donor, exempt = (pages[x] for x in ("maya", "ben", "sari", "arif"))
     link(steward, "Draft an agreement")
+    steward.get_by_label("Agreement policy").select_option("5")
     steward.get_by_role("combobox", name="Arrangement").select_option("personal")
     expect(steward.locator("input[name=opt_out_hours]")).not_to_be_visible()
     steward.get_by_role("combobox", name="Arrangement").select_option("hybrid")
@@ -413,6 +414,7 @@ def pilot_ui(folder, browser):
 
         steward=login("alice")
         link(steward,"Draft an agreement")
+        steward.get_by_label("Agreement policy").select_option("5")
         expect(steward.locator("select[name=arrangement] option")).to_have_count(1)
         assert steward.locator("input[name=starts]").get_attribute("readonly") is not None
         assert steward.locator("input[name=ends]").get_attribute("readonly") is not None

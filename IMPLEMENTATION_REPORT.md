@@ -1,29 +1,41 @@
-# Commonspring v0.5 implementation report
+# Commonspring v0.6 implementation report
 
-**17 December 2026 · Local simulation and disconnected provider tests. Live use is blocked.**
+30 December 2026 · Local synthetic release · Schema 6
 
-## What changed
+## What happens when the recipient leaves?
 
-New shared and hybrid agreements retain individual ownership. A wallet top-up stays free. An explicit commitment or accepted agreement deposit locks a specified amount. Verification snapshots equal baseline assessments in stable member-ID order, including the requester, and reserves only available funds. Missing shares never increase anyone else's share. Personal agreements remain voluntary.
+In the one-year example, A deposits Rp100,000 in each of three full months. The four other members can fund the whole Rp400,000 request under their Rp500,000 exposure budgets. Their accepted beneficiary rule currently allows A Rp100,000. With a Rp100,000 minimum, reviewed evidence, sufficient votes, valid consent and two eligible signatures, the circle spends Rp100,000. Each funder pays Rp25,000. The remaining need is Rp300,000.
 
-The default ordinary vote lasts seven days. Optional large nonurgent grants use 14 days. Verified authorized urgency uses 48 hours. Decisive quorum is 50% rounded up and approval requires 75% of yes/no ballots with at least one yes. Abstention and no response are distinct. Neither a no vote nor silence exempts an owner. The opt-out deadline is fixed at opening, normally another 48 hours or 12 for urgency. At least one additional hour is required for funding authorization. These are prospective working defaults. [Templates](docs/TERMS.md)
+A can leave immediately after payment. A's separate Rp300,000 in unused deposits returns to the owner's free balance at settlement. The grant remains settled. Leaving before the next due instant cancels the future expectation. Disappearing instead leaves the next actual due date in force. A missed deposit leads to private notices, one independent referral at day 14 and eventual closure at day 44 if unresolved. No one else inherits the missed deposit. A missing destination leaves a recoverable owner claim.
 
-One personal opt-out per collective contract can exempt an owner's positive assessment on someone else's request. It stays reserved through remote uncertainty, is spent at settlement and remains spent after a return. A conclusively unpaid request releases it within the same term. No active blocking veto engine remains. Private complaints, evidence review, holds and appeal continue separately.
+The [paired service runs](docs/SCENARIOS.md) show the cost of this protection. In the identical month-one ordinary branch the new rule blocks a legitimate request that could otherwise be funded. An independently authorized emergency can draw Rp100,000 early. The difference in exposure provides no evidence of deception. The [decision record](docs/DECISIONS_V0_6.md) includes the lower-budget case, later tiers and all unequal-balance examples.
 
-An applicant can accept partial funding above a declared minimum. Extra gifts require separate consent. Two eligible stewards independently authorize the exact payment. A sponsor must cover payout fees. At closure each owner receives access to the actual unused balance. In-flight sources remain held. Social departure keeps financial obligations. Early release requires independent review.
+## Engineering changes
 
-## Evidence and migration
+| Boundary | Implementation | What was preserved |
+| --- | --- | --- |
+| Contract | Explicit policy 6, budget acceptance and individual changes in terms and participation. Separate scheduled adjustments and funding pauses. | Original founding gifts and signed policy 5 text, ballots, exits and orders |
+| Reservation | fair.plan calculates private capacity and a public preview. fair.reserve writes the snapshot, electorate and exact owner allocations in one writer transaction. | Existing ownership ledger, protected reserve, tighter pilot checks and one personal exemption |
+| Decision | Full frozen electorate, request-specific conflicts, external assignments, separate appeals, logged evidence and bounded holds. | Existing case, notification, steward and founding vote systems |
+| Consent | An exact versioned offer after the vote and opt-out window. The recipient can decline or confirm before the earlier deadline. A changed plan needs a fresh response. | The application and vote never supply payout consent |
+| Dispatch | Recheck instructions at each signature, worker selection and atomic parent claim. Reconcile a possible send under its original identity. | Immutable order, confirmed source debits, sponsor charges, idempotency and verified proportional returns |
+| Departure | Server cutoff, ordinary notice or expedited review, itemized statement, fallback signatures for established owner claims. | Finalized obligations survive funder exit. Uncontested funds release even if other amounts remain unresolved |
+| Reliability | Closed calendar months, source corrections, scoped episodes, delivery evidence, human decision and linked reversal. | One global recognition credit per contributing UTC month. No reliability score, automatic finding or debt |
+| Delivery | Responsive member, steward and external case views. Local synthetic outbox and worker. | Private ballots, personal details and unrelated case evidence stay outside shared summaries |
 
-- [Change map and removal audit](docs/V0_3_TO_V0_5_CHANGE_MAP.md) records the actual v0.3 to v0.4 Git review, retained safeguards, historical exceptions and replacement tests. Work remains in the checkout based on `9a0963297b3ba05835a7891b0ad3fe5ddb9bf53c`.
-- [Cutover](docs/MIGRATIONS.md) protects prior gifts, terms, signatures, events and original rights as evidence. Open periods, personal claims or unsupported unresolved instructions block migration. Finish under the isolated prior release or an explicitly accepted transition. The existing local schema-4 database contained zero financial periods and no preflight blockers at read-only inspection. It was left unchanged.
-- [Verification](VERIFICATION.md) records 190 backend tests, three Chromium suites, migration rollback and retry, build checks and archive verification on macOS arm64 with Python 3.15.2. A ten-member Rp200,000 grant debited Rp20,000 each. One exemption and a Rp180,000 minimum released Rp820,000 at closure, exactly Rp100,000 plus nine times Rp80,000. A full minimum required an additional Rp20,000 gift or expiry. Wallet credit increased no total assets.
-- [Recovery](docs/RECOVERY.md) reconstructed votes, allowances, ownership and original source and payment references after primary loss. The fixture retained provider evidence, looked up unknown outcomes and resumed after independent operator checks. Missing or tampered evidence prevents recovery. Ordinary restored copies remain quarantined. The demo has no independent durability guarantee.
-- [Performance](docs/PERFORMANCE.md) measured 636.22 mixed operations per second at ten people and 415.69 with protected local checkpoints. The [cost model](docs/COST_AND_SCALING.md) estimates Rp5,129,420 monthly for the small scenario, including fixed review and custody assumptions. These are local measurements and planning estimates.
+## Baseline and migration
 
-## Limits and external decisions
+The starting checkout matched the December baseline at `dfea18a0ccf579f6652a573d1e735c02d59412ea`. The first [legacy reproduction](tests/test_five_legacy.py) used the original requester-inclusive assessments. The policy 5 control charged all five people Rp80,000 each on a Rp400,000 payment and released Rp220,000 to the recipient after agreed termination. The new-policy comparison separately isolates the beneficiary rule. Changing both policies at once would conflate two effects.
 
-The disconnected fixture exercises collection, individual source reservation, failure and compensation, payout, delayed fees, returns and reconciliation. The legacy Xendit test adapter lacks six necessary capabilities. No authorized test credentials or callback endpoint were available. No provider call, live transfer, deployment, account opening, push, publication or real message occurred. The [provider checklist](docs/PROVIDER.md) and [custody record](docs/CUSTODY.md) identify the evidence still required.
+[Schema 6](docs/MIGRATIONS.md) adds explicit forward migrations. A synthetic original-release fixture preserves a paid order, a partially signed instruction and an open vote through an interrupted upgrade and retry. Both unfinished actions then complete under policy 5. The prior [Markdown](docs/Commonspring_v0.5_Software_Requirements_Specification.md) and [Word](docs/Commonspring_v0.5_Software_Requirements_Specification.docx) specifications remain intact. The revised [Markdown](docs/Commonspring_v0.6_Software_Requirements_Specification.md) and [Word](docs/Commonspring_v0.6_Software_Requirements_Specification.docx) specifications cover policy 6.
 
-Recovery uses full-image checkpoints with a 128 MiB ceiling. Off-host storage, independently retained witnesses and sustained operations require external proof. Historical case plaintext remains in older evidence. The deployed proxy and supervision configuration was reviewed locally. No independent security assessment, legal opinion, partner approval, verified identity onboarding or staffing is claimed. The [readiness register](docs/READINESS.md) and [pilot runbook](docs/PILOT.md) keep every live gate open.
+## Design choices and open work
 
-[Startup](README.md) · [Member guide](docs/USER_GUIDE.md) · [Engineering handoff](CODEX_HANDOFF.md)
+- The browser proposes policy 6. A legacy API client omitting the version still proposes policy 5. No historical participant receives new authority by upgrade. The original v0.5 ZIP remains separate.
+- The application treats the requesting member as the verified underlying beneficiary even when the destination differs. Humans must check the real relationship. Cross-account identity matching, concealed coordination and false invoices cannot be resolved by these fixtures.
+- Collective policy 6 offers use a simulated bank destination. Personal money and the older simulated wallet path retain their separate rules. Membership closure, free owner funds and external payment are three distinct states.
+- The default review threshold is 10% with a 30-day repeat window. Members can agree to earlier review or longer repeat scrutiny. One year of current findings is the default admission lookback. Findings have no score or monetary effect. The [permissions guide](docs/PERMISSIONS.md) covers access and retention limits.
+- Local staffing uses five distinct synthetic appointments. Separate logins cannot establish real independence. Small groups can infer choices, large coalitions can collude, and even a validly paid recipient can leave with a positive benefit.
+- Some policy 6 reads run deadline checks under the SQLite writer lock. The worker recomputes receipt allocation and participation history for monthly agreements. Scale, off-host restoration, operator coverage, real notification delivery, dormant-fund treatment, identity, custody, legal review and production controls require separate evidence.
+
+[Member guide](docs/USER_GUIDE.md) · [Acceptance matrix](docs/ACCEPTANCE_V0_6.md) · [Verification](VERIFICATION.md) · [Readiness](docs/READINESS.md) · [Handoff](CODEX_HANDOFF.md)

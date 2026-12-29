@@ -1,4 +1,6 @@
 // Period-specific forms and views. All permissions, clocks and financial checks live on the server.
+import {fairTerms} from './fair.js';
+
 export function agreements({state, api, esc, money, heading, showModal, modal, refresh, toast, errorSlot, icon}) {
   const names = {shared:'Shared commitments', personal:'Personal balances', hybrid:'Hybrid'};
   const descriptions = {
@@ -12,7 +14,8 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
   })+' · '+zone : 'On activation';
   const stamp = epoch => new Date(epoch*1000).toISOString().slice(0,16);
   const archived = t => t.policy_version===4;
-  const title = t => (archived(t)?'Archived '+t.arrangement+' agreement':names[t.arrangement])+' · v'+t.version;
+  const fair = t => t.policy_version===6;
+  const title = t => (archived(t)?'Archived '+t.arrangement+' agreement':names[t.arrangement])+' · v'+t.version+' · policy '+t.policy_version;
   const allowance = (t,need) => ({
     available:'1 available', expired:'Expired', spent:'Used',
     reserved_for_request:need ? (need===t.reserved_for?'Reserved for this request':'Reserved for another request'):'Reserved for a request'
@@ -33,10 +36,11 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
   const form = (url,fields,button,style='',attrs='') => `<form data-form="period" autocomplete="off" data-path="${esc(url)}" ${attrs}>${fields}${errorSlot}<button class="btn ${style}" type="submit">${esc(button)}</button></form>`;
   const termPath = t => '/terms/'+t.id;
   const termLink = t => 'terms/'+t.id;
-  const debate = (circle,kind,id) => `<button type="button" class="btn" data-action="v2-file" data-kind="${kind}" data-circle="${esc(circle)}" data-record="${esc(id)}">Open a private dispute</button>`;
+  const debate = (circle,kind,id,caption='Open a private dispute') => `<button type="button" class="btn" data-action="v2-file" data-kind="${kind}" data-circle="${esc(circle)}" data-record="${esc(id)}">${esc(caption)}</button>`;
   const verify = '<button type="button" class="inline-link" data-action="period-auth">Verify my authenticator</button>';
   const loginHint = () => `<div class="period-note">${verify} for sensitive actions. Set it up in <a href="#security">Account security</a>.</div>`;
   const pairs = items => `<dl class="period-summary">${items.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  const v6 = fairTerms({api,money,esc,fmt,pairs,note,callout,link,actions,form,amount,hidden,reason,check,options,debate,pane,termPath,termLink,tag});
   const steps = values => `<div class="period-grid">${values.join('')}</div>`;
   const pagination = (url,page,more) => actions(page>1&&link('Newer',url+'/'+(page-1)),more&&link('Older',url+'/'+(page+1)));
   const compare = () => `<div class="period-comparison">${Object.keys(names).map(k=>`<article>${icon({shared:'people',personal:'wallet',hybrid:'leaf'}[k])}<h3>${names[k]}</h3><p>${descriptions[k]}</p></article>`).join('')}</div>`;
@@ -49,12 +53,13 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
     note('With one opt-out, the circle can pay Rp180,000 if the minimum allows. The exempt member keeps Rp100,000. Each other member has Rp80,000 left. Nobody pays more. If the minimum is higher, a separate gift can cover the gap.')+
     callout('Voting no or missing a vote still allows your agreed deduction. Only a personal opt-out exempts your share. You get one per contract, whether there are four requests or forty.')+
     note('Unspent commitments return to you at expiry, except for specific unresolved payments or disputes. Leaving the circle alone does not release them.'));
-  const comparison = () => compare()+
+  const comparison = () => compare()+v6.intro()+
+    '<details><summary>How legacy policy 5 differs</summary>'+
     pane('How shared and hybrid decisions work',
       note('Everyone assessed has an equal baseline share. A short balance reduces the amount available. No debt arises. The applicant contributes but cannot vote or opt out of their own request.')+
       note('Default timing after verification is seven days to vote and two more days for opt-outs. At least half of eligible voters must vote yes or no. At least 75% of those votes must be yes. Check the final version for the exact thresholds, large requests and urgent timing.')+
       note('Two independent stewards must approve payment after the opt-out deadline and before funding closes. The sponsor covers payout fees.'))+
-    example();
+    example()+'</details>';
 
   async function list(circle,page) {
     if (!circle) return heading('Circle agreements','Join or create a circle first.')+
@@ -72,7 +77,7 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       steward?'<button class="btn" data-action="invite">Invite a member</button>'+link('Draft an agreement','terms/new',true):'',d.circle_name)+
       (rows?pane('Your periods',rows+pagination('terms/list/'+circle,page,d.more)):pane('No agreements here yet',note(steward?'Invite members to the circle first. All active members can then review the draft.':'A steward can draft an agreement with the circle’s active members.')))+
       actions(link('Compare scenarios','terms/compare'),link('Private cases','cases'))+
-      (d.limits.model?exposure(d)+example():comparison());
+      (d.limits.model?exposure(d)+v6.intro():comparison());
   }
 
   function exposure(d) {
@@ -84,6 +89,21 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       note('Pending deposits and outstanding reservations use part of these limits.'));
   }
 
+  const timelineFields = [
+    ['reminder_day','First reminder day',1],['followup_day','Second reminder day',7],
+    ['restrict_day','Restriction day',14],['inactive_day','Inactivity notice day',30],
+    ['closure_day','Financial closure day',44],['response_days','Minimum days to respond',7],
+    ['admission_days','Days of incident history for admissions',365]
+  ];
+  const fundingFields = [
+    ['rolling_days','Rolling budget window (days)',30],
+    ['review_pct','Outside review from this share of available commitments (%)',10,10],
+    ['repeat_days','Repeat request review window (days)',30,365,30],
+    ['offer_hours','Payout confirmation window (hours)',72,72],
+    ['review_days','Internal payment review limit (days)',14,14],
+    ['pause_review_days','Funding pause review interval (days)',30]
+  ];
+
   function draft(d, prior) {
     const now=d.now, l=d.limits;
     const end = new Date(now*1000);
@@ -91,9 +111,19 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
     const t = prior || {arrangement:l.model||'shared',monthly:0,reserve:0,voting_hours:168,approval_pct:75,
       quorum_pct:50,cooldown:14,opt_out_hours:48,urgent_opt_out_hours:12,large_threshold:0};
     const shared = t.arrangement!=='personal';
+    const schedule = t.participation?.schedule;
+    const editor = fields=>'<div class="form-grid">'+fields.map(([key,title,value,max=365,min=1])=>
+      amount(title,key,schedule?.[key]??value,min,max)).join('')+'</div>';
     const toggle = visible=>visible?'':'hidden disabled';
     return heading(prior?'Renew with a new agreement':'Draft a circle agreement','All active circle members form the initial roster. Review lasts up to seven days. No money, requests, commitments or acceptances carry over.',link('Back','terms'),state.circle.name)+compare()+exposure(d)+
       pane('Choose the terms',form('/circles/'+state.circleId+'/terms',
+        options('Agreement policy','policy_version',{'6':'6 · Equal shares, independent review and notice','5':'5 · Legacy assessments and reviewed exit'},'6')+
+        '<fieldset data-for="fair">'+note('Policy 6 requires independent staff. Confirm coverage before activation. Members choose their own exposure budgets when accepting. No previous version changes.')+
+        '<div class="form-grid">'+amount('Exit notice (days)','notice_days',schedule?.notice_days||14,1,14)+
+        amount('Expedited review (hours)','expedited_hours',schedule?.expedited_hours||72,1,72)+'</div>'+
+        '<details><summary>Participation and review schedule</summary>'+
+        note('Choose increasing days from the first reminder through financial closure. The timeline starts at the oldest unpaid due date and applies only when monthly deposits are required.')+
+        editor(timelineFields)+'</details></fieldset>'+
         options('Arrangement','arrangement',l.model?{[l.model]:names[l.model]}:names,t.arrangement)+
         `<fieldset data-for="hybrid" ${toggle(t.arrangement==='hybrid')}>`+
           amount('Personal share (%)','personal_pct',t.arrangement==='hybrid'?t.personal_pct:'',1,99)+
@@ -108,17 +138,27 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
         amount('Grant cap (Rp)','grant_cap',t.grant_cap||Math.min(1000000,state.circle.request_cap,l.request),1)+amount('Protected reserve (Rp)','reserve',t.reserve)+
         amount('Ordinary voting window (hours)','voting_hours',t.voting_hours,1,168)+
         amount('Opt-out hours after the scheduled close','opt_out_hours',t.opt_out_hours,1,168)+
-        amount('Quorum among eligible voters (%)','quorum_pct',t.quorum_pct,1,100)+amount('Approval among yes and no (%)','approval_pct',t.approval_pct,51,100)+'</div>'+
+        '</div><fieldset data-for="legacy" hidden disabled>'+
+        amount('Quorum among eligible voters (%)','quorum_pct',t.quorum_pct,1,100)+amount('Approval among yes and no (%)','approval_pct',t.approval_pct,51,100)+
+        note('The recipient contributes but cannot vote or opt out. Only yes and no count toward quorum.')+'</fieldset>'+
+        '<fieldset data-for="caps">'+amount('Equal recipient ceiling for the term (Rp)','beneficiary_ceiling',t.participation?.ceiling||400000,1)+
+        '<div class="form-grid">'+amount('Budget per request (%)','request_pct',t.participation?.request_pct||20,1,100)+
+        amount('Budget per rolling window (%)','rolling_pct',t.participation?.rolling_pct||40,1,100)+'</div>'+
+        '<details><summary>Funding and payout schedule</summary>'+editor(fundingFields)+'</details>'+
+        '<div class="form-grid">'+amount('Months to 25% of ceiling','first',schedule?.first||3,1,60)+
+        amount('Months to 50%','second',schedule?.second||6,2,60)+amount('Months to full ceiling','full',schedule?.full||9,3,60)+'</div>'+
+        note('The requester pays zero. Approval needs 75% of the full eligible electorate, rounded up. Silence and abstentions never count as yes. Each funder pays the same affordable share. A low balance may block the request.')+'</fieldset>'+
         amount('Use a 14-day vote from this amount (Rp, zero to disable)','large_threshold',t.large_threshold)+
         check('Allow a 48-hour vote for independently verified emergencies.','urgent',t.urgent)+
         `<fieldset data-for="urgent" ${toggle(t.urgent)}>`+amount('Urgent opt-out hours after the vote','urgent_opt_out_hours',t.urgent_opt_out_hours,1,168)+'</fieldset>'+
-        note('Each participant gets one personal opt-out for this contract. The recipient contributes but cannot vote or opt out. Only yes and no count toward quorum.')+'</fieldset>'+
+        note('Each participant gets one personal opt-out for this contract. It applies only to their own deduction.')+'</fieldset>'+
         callout('Initial roster · '+state.circle.members.map(m=>m.name).join(', '))+
         note('Review the dated terms before finalizing. Each member must accept the same final version.'),
         'Create draft','primary','data-draft'));
   }
 
   function departure(t) {
+    if (fair(t)) return v6.departure(t);
     const entries = (t.exits||[]).map(x=>`<article class="period-record">
       <strong>${esc(x.name)} · ${esc(x.basis)}</strong> ${tag(x.status)}
       ${x.can_review?form(termPath(t)+'/review-exit',hidden('version',t.version)+hidden('exit_id',x.id)+
@@ -143,23 +183,29 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       ['Personal / committed',t.personal_pct+'% / '+(100-t.personal_pct)+'%'],['Ordinary request limit',t.cap?'Two per rolling 30 days':'Off'],
       ['Rejection cooldown',t.cooldown+' days'],['Payout fees','Sponsor pays'],...(collective?[
         ['Grant cap',money(t.grant_cap)],['Protected reserve',money(t.reserve)],['Vote',t.voting_hours+' hours'],['Opt-out after close',t.opt_out_hours+' hours'],
-        ['Quorum',t.quorum_pct+'% voting yes or no'],['Approval',t.approval_pct+'% of yes and no'],
+        ...(fair(t)?[['Approval','75% of all eligible voters'],['Term ceiling per recipient',money(t.participation.ceiling)]]:
+          [['Quorum',t.quorum_pct+'% voting yes or no'],['Approval',t.approval_pct+'% of yes and no']]),
         ['Large requests',t.large_threshold?'14 days from '+money(t.large_threshold):'Ordinary timing'],
         ['Verified urgent vote',t.urgent?'48 hours + '+t.urgent_opt_out_hours+' hours to opt out':'Ordinary timing']]:[])]);
     const rules = pane('Agreement terms',terms+roster+document);
     const status = pane('Your participation',
+      (fair(t)?v6.participation(t):'')+
       (t.my_acceptance?note('You accepted this version.'):'')+
       (pending(t)?note(t.accepted+' of '+t.total+' acceptances · proposal expires '+fmt(t.expires)):'')+
       (collective?callout('My opt-out · '+allowance(t))+note('An opt-out only exempts your own share. It cannot carry over to another agreement.'):'')+
       (pending(t)?actions(post('finalize','Finalize for acceptance',check('Freeze this roster and rules for everyone to review.'),'primary'),post('activate','Activate agreement',check('Activate this accepted version.'),'primary')):'')+
       (t.state==='ready'?note('All original members accepted. A steward can activate before expiry.'):'')+
+      (fair(t)&&t.my_acceptance&&t.state==='active'&&d.active_member&&state.circleId===t.circle_id&&state.circle?.role==='steward'?
+        actions(link('Nominate a steward successor','governance')):'')+
       loginHint());
     const end = actions(post('cancel','Cancel proposal',check('Close this proposal.'),'danger'),
       post('terminate','Consent to early termination',check('I agree to end early when all active participants consent. Pending governance will expire.'),'danger'),
       endStates.includes(t.state)&&!d.limits.model&&d.active_member&&t.circle_id===state.circleId&&state.circle?.role==='steward'&&link('Draft a new period',termLink(t)+'/renew'));
-    return steps([status,collective&&example(),departure(t)].filter(Boolean))+exposure(d)+rules+
+    const accept=(fair(t)&&collective?v6.budget(t):'')+check(consent);
+    return steps([status,collective&&(fair(t)?v6.qualification(t,t.participation):example()),departure(t)].filter(Boolean))+
+      (fair(t)&&collective?v6.intro(t.participation.schedule):'')+exposure(d)+rules+
       (can('accept')||can('join')?pane('Accept the final terms',note('This agreement cannot guarantee assistance. A new member joins future requests only.')+
-        post('accept','Accept agreement',check(consent),'primary')+post('join','Join this period',check(consent),'primary')):'')+
+        post('accept','Accept agreement',accept,'primary')+post('join','Join this period',accept,'primary')):'')+
       actions(debate(t.circle_id,'term',t.id),link('Follow my cases','cases'))+end;
   }
 
@@ -169,15 +215,17 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       <strong>${esc(a.name)} · ${esc(a.period)} · ${money(a.amount)}</strong> ${tag(a.status)}
       <p class="post-text">${esc(a.reason)}</p>`+
       (a.can_review?actions(...['approve','deny'].map(k=>form(termPath(t)+'/'+k,hidden('version',t.version)+hidden('adjustment',a.id),k==='approve'?'Approve adjustment':'Deny adjustment'))):'')+'</article>').join('');
-    return steps([pane('My obligations',
-      note(t.monthly?money(t.monthly)+' for each full participating UTC month. Deposits count in the month they are confirmed.':'All deposits are optional.')+
-      (Object.keys(t.dues||{}).length?'<details><summary>Month by month</summary>'+pairs(Object.entries(t.dues).map(([month,due])=>[month,money(due.paid)+' confirmed of '+money(due.due)]))+'</details>':'')+
+    return steps([fair(t)&&v6.episode(t),pane('My obligations',
+      note(t.monthly?money(t.monthly)+' for each full participating UTC month. '+(fair(t)?
+        'Confirmed deposits cover the oldest unpaid obligation first, through the current month. Wallet top-ups do not count.':'Deposits count in the month they are confirmed.'):'All deposits are optional.')+
+      (fair(t)&&t.monthly?actions(link('Make a deposit',termLink(t)+'/funds')):'')+
+      (Object.keys(t.dues||{}).length?'<details><summary>Month by month</summary>'+pairs(Object.entries(t.dues).map(([month,due])=>[month,money(due.paid)+' confirmed of '+money(due.due)+(fair(t)?' · '+due.status+' · '+fmt(due.due_at):'')]))+'</details>':'')+
       (t.actions.includes('adjust')&&Object.keys(t.dues||{}).length?form(termPath(t)+'/adjust',hidden('version',t.version)+
         options('UTC month','period',Object.fromEntries(Object.keys(t.dues||{}).map(month=>[month,month])),stamp(d.now).slice(0,7))+
         amount('Adjusted amount (Rp), zero to pause','amount',0,0,t.monthly-1)+
         reason('Private reason · synthetic example only','reason',5),'Request adjustment','primary'):'')+
-      note('An independent steward must approve changes before the period ends. Approved pauses count toward participation.')),
-      pane('Private adjustments',loginHint()+(rows||note('No requests to display.')))]);
+      note(fair(t)?'An independent reviewer checks this monthly adjustment. A zero obligation skips that month for eligibility. Request a funding pause separately.':'An independent steward must approve changes before the period ends. Approved pauses count toward participation.')),
+      pane('Private adjustments',loginHint()+(rows||note('No requests to display.')))].filter(Boolean));
   }
 
   const allocations = {own:'Self funding',gift:'Gift',grant:'Collective share',settlement:'Settlement'};
@@ -230,6 +278,13 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       (m.wallet_available?form(termPath(t)+'/commit',ref()+amount('Commitment amount (Rp)','amount','',1,m.wallet_available)+
         check('Commit this amount to '+scope+'. The agreed rules can spend it. Use this period’s free funds first, then free funds from my other agreements in order of expiry.'),'Commit funds'):note('Top up your personal wallet before committing funds.'))+
       '</details>';
+    if (fair(t)&&t.participation.state!=='active') {
+      if(t.participation.state==='awaiting consent') return pane('Restart contributions',
+        note('Your earlier obligation is resolved. Give consent to resume before making new commitments.')+
+        actions(link('Review participation',termLink(t)+'/obligations')));
+      return pane('Resolve an overdue deposit',note('This deposit applies to your oldest obligation first. Give separate consent to resume once the record is current.')+
+        deposit+actions(link('Request relief or review my record',termLink(t)+'/obligations')));
+    }
     return pane('Add funds',note(scope)+note('Only confirmed deposits are available. Reserved money stays part of your balance until payment settles.')+
       loginHint()+deposit+(t.arrangement==='personal'?'':'<details><summary>Top up without committing</summary>'+topup+'</details>')+commit);
   }
@@ -249,8 +304,8 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       note('Only personal funds can be withdrawn or added to a gift. Amounts in flight are included in reservations.')+
       (m.can_settle&&canPay&&m.destination?.reviewed?form(termPath(t)+'/settle',destination(m)+amount('Personal settlement (Rp)','amount','',1,m.available)+hidden('reference',crypto.randomUUID())+
         check('Withdraw this amount from my free funds after two independent approvals.'),'Request settlement','primary'):'')+
-      (m.available===0?note('No free balance to withdraw.'):''));
-    const fund = t.arrangement==='personal'||!member(d)?'':pane('Circle commitments',pairs([['Total remaining',money(m.shared_total)],['Available for new grants',money(m.shared_available)],['Reserved',money(m.shared_reserved)],['Protected',money(m.shared_protected)]])+
+      (m.settlement_blocker?callout(m.settlement_blocker):m.available===0?note('No free balance to withdraw.'):''));
+    const fund = t.arrangement==='personal'||!member(d)||['limited','inactive','awaiting consent'].includes(t.participation?.state)?'':pane('Circle commitments',pairs([['Total remaining',money(m.shared_total)],['Available for new grants',money(m.shared_available)],['Reserved',money(m.shared_reserved)],['Protected',money(m.shared_protected)]])+
       note('These are the members’ combined commitments to this agreement. Your own commitment is included.'));
     const receipts = pane('My receipts',note('Pending · '+money(m.pending))+
       ((m.receipts||[]).map(r=>`<article class="period-record">Gross ${money(r.amount)} ${tag(r.state)}
@@ -260,24 +315,24 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
     const history = pane('My allocations',m.history.map(a=>`<article class="period-record">
       <strong>${esc(allocations[a.kind])} · ${money(a.amount)}</strong> ${tag(a.state)}
       ${note(fmt(a.at))}${a.need&&!d.active_member?debate(t.circle_id,'need',a.need):''}</article>`).join('')||note('No allocations yet.'));
-    const release = pane('Release at the end of this period',
+    const release = fair(t)?v6.statement(t):pane('Release at the end of this period',
       pairs([['Unused commitment today',money(m.committed)],['Already released',money(m.released)]])+
       note('Unspent funds become personally available at expiry. Pending payments or safety holds can delay release of the exact amounts concerned. Request settlement from your free balance with two steward approvals.')+
       ((m.holds||[]).map(h=>callout(money(h.amount)+' · '+h.reason+' · '+h.reviewer+' · review by '+fmt(h.due))).join('')||note('No unresolved release holds.'))+
       actions(debate(t.circle_id,'term',t.id),link('My private cases','cases')));
     const dest = m.destination;
-    const manage = !d.active_member&&m.can_settle ?
+    const manage = !d.active_member&&(m.can_settle||fair(t)&&m.available>0) ?
       '<details><summary>Set a settlement destination</summary>'+
       form('/circles/'+t.circle_id+'/destinations',
         field('Synthetic BCA account number','account_number','text','required inputmode="numeric" pattern="[0-9]{6,24}"')+
         field('Synthetic account holder','account_holder_name','text','required minlength="2" maxlength="80"')+
         check('Replace my destination. An independent steward must verify it again.'),'Save test destination')+'</details>':
       (state.circleId===t.circle_id?link('Manage test destinations','payments'):'');
-    const payouts = pane('Payment safety review',note('Two eligible stewards must approve the same payment. Verification and voting are separate.')+
+    const payouts = pane('Payment safety review',note(fair(t)?'Two eligible approvers must sign the same payment. The recipient and verifier cannot sign. If steward coverage fails, only authorized settlement staff may sign for a verified owner claim.':'Two eligible stewards must approve the same payment. Verification and voting are separate.')+
       sponsor(m)+(simulation?note('Only synthetic destinations are available.'):
         note(dest?'My bank destination v'+dest.version+' ending '+dest.suffix+' · '+(dest.reviewed?'reviewed':'awaiting independent review'):'No test destination on file.')+manage)+
       loginHint()+(m.payments.map(p=>payment(p,simulation)).join('')||note('No payment orders here yet.')));
-    return paused(m)+steps([wallet,fund,!m.restored&&m.payout_supported!==false&&live(d)&&deposits(d,m),payouts,release,receipts,history].filter(Boolean))+
+    return paused(m)+steps([wallet,release,fund,!m.restored&&m.payout_supported!==false&&live(d)&&deposits(d,m),payouts,receipts,history].filter(Boolean))+
       pagination(termLink(t)+'/funds',m.page,m.more);
   }
 
@@ -288,21 +343,24 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       ' days after rejection. Add new evidence on the original request or dispute an error. Self-only withdrawals and disputes are exempt from the cap.');
   }
   function ask(d,m,info) {
-    const t=d.term, shared=t.arrangement==='shared', hybrid=t.arrangement==='hybrid';
+    const t=d.term, shared=t.arrangement==='shared'&&!fair(t), hybrid=t.arrangement==='hybrid'||(fair(t)&&t.arrangement==='shared');
+    const restricted=['limited','inactive','awaiting consent'].includes(t.participation?.state);
     const minimumHours=(t.large_threshold?336:t.voting_hours)+t.opt_out_hours;
-    const deadline = stamp(Math.min(info.now+Math.max(14*24,minimumHours+72)*3600,t.ends));
+    const deadline = stamp(Math.min(info.now+Math.max(14*24,minimumHours+(t.participation?.schedule.offer_hours??72))*3600,t.ends));
     const previous=info.items.filter(n=>n.mine && n.submitted && !n.private && (['open','finalized','submitted','uncertain','paid'].includes(n.status)||n.cooldown_until>info.now));
     const categories = ['Housing','Health','Livelihood','Education','Essentials','Other'];
     // Retain just the opaque command reference on retry. Never persist form contents.
     const reference=history.state?.requestReference || crypto.randomUUID();
     if (location.hash==='#'+termLink(t)+'/ask') history.replaceState({requestReference:reference},'');
-    return paused(m)+pane('Request support',limits(t,info)+
+    return paused(m)+(fair(t)?v6.qualification(t,info.aid):'')+pane('Request support',limits(t,info)+
       (previous.length?'<details><summary>Check your recent expenses first</summary>'+previous.map(n=>note(n.category+' · '+n.period+' · '+(n.cooldown_until>info.now?'eligible from '+fmt(n.cooldown_until):statuses[n.status]))).join('')+
         link('View existing requests',termLink(t)+'/support')+'</details>':'')+
       (t.arrangement==='personal'?'':note('After verification allow '+t.voting_hours+' hours to vote'+
         (t.large_threshold?' (14 days from '+money(t.large_threshold)+')':'')+' and '+t.opt_out_hours+' hours to opt out.'+
         (t.urgent?' A verified emergency allows a 48-hour vote and '+t.urgent_opt_out_hours+' hours to opt out.':'')+
-        ' Leave at least one more hour for any gifts and two payment approvals before your deadline. You contribute a share of your own request.'))+
+        (fair(t)?' You pay no collective share. Allow time for review, gifts, your confirmation and two payment approvals before the deadline.':
+        ' Leave at least one more hour for any gifts and two payment approvals before your deadline. You contribute a share of your own request.')))+
+      (restricted?callout('Ordinary collective support is unavailable during this restriction. Request independent emergency review or set the grant to zero to ask for separate voluntary help.'): '')+
       sponsor(m)+
       note('You have '+money(m.available)+' personally available. If you fund the entire target yourself, your withdrawal stays private.')+
       loginHint()+form(termPath(t)+'/needs',hidden('reference',reference)+
@@ -311,19 +369,20 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
         reason('Explain the need · safe to share with members','summary')+
         reason('Private evidence or alternative supporting statement','evidence',10,3000)+
         note('Use fictional text only. Authorized reviewers can inspect this evidence. The review checks the required facts and cannot guarantee authenticity.')+
-        '<div class="form-grid">'+amount('Target amount (Rp)','target','',1,shared?t.grant_cap:1e12)+
+        '<div class="form-grid">'+amount('Target amount (Rp)','target','',1,shared?t.grant_cap:d.limits.request)+
         (!shared?amount('Use from my own balance (Rp)','own',0,0,m.available):'')+
         (hybrid?amount('Shared grant requested (Rp)','grant_amount',0,0,t.grant_cap):'')+'</div>'+
         (shared?check('Use only my free personal balance for a private withdrawal. No collective assessment.','self_only'):'')+
         '<output data-sources aria-live="polite"></output>'+
         check('A partial payment is useful. I can accept less than the target.','partial')+
           '<fieldset data-for="partial" hidden disabled>'+amount('Minimum useful payment (Rp)','minimum','',1)+'</fieldset>'+
+        (fair(t)&&hybrid&&!restricted?'<button type="button" class="btn" data-action="period-preview">Check equal shares</button><output aria-live="polite" data-quote></output>':'')+
         field('Funding deadline (UTC)','deadline','datetime-local',`required value="${deadline}" max="${stamp(t.ends)}"`)+
         '<output data-deadline aria-live="polite">'+esc(fmt(Date.parse(deadline+'Z')/1000))+'</output>'+
-        check('Request a private urgent exception. Explain the emergency in the evidence. A reviewer must approve the exception.','urgent')+
+        check(fair(t)?'Request emergency review. Explain the urgent need in private evidence. An independent reviewer must authorize any early access.':'Request a private urgent exception. Explain the emergency in the evidence. A reviewer must approve the exception.','urgent')+
         options('Submission','draft',{'no':'Submit for review','yes':'Save as private draft'})+
         check('I authorize the stated use of my funds on submission and understand the target and minimum.'),
-        'Save request','primary',`data-ask="${t.arrangement}" data-grant-max="${t.grant_cap}" data-request-max="${d.limits.request}" data-free="${m.available}"`)+
+        'Save request','primary',`data-ask="${hybrid?'hybrid':t.arrangement}" data-grant-max="${t.grant_cap}" data-request-max="${d.limits.request}" data-free="${m.available}"`)+
       actions(link('Review existing requests',termLink(t)+'/support'),debate(t.circle_id,'term',t.id)));
   }
 
@@ -339,7 +398,8 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
   function ballot(t,n,now) {
     if (!n.grant_amount) return '';
     const path='/needs/'+n.id;
-    const stage = '<h3>Collective decision · '+money(n.grant_amount)+'</h3>'+tag(decisions[n.decision]||n.decision);
+    const stage = '<h3>Collective decision · '+money(n.grant_amount)+'</h3>'+tag(fair(t)&&n.decision==='rejected'?'Rejected':decisions[n.decision]||n.decision)+
+      (fair(t)?v6.ballot(t,n):'');
     if (!n.closes_at) return '<section class="period-record">'+stage+note('Voting and reservations start only after independent verification.')+'</section>';
     const voting = n.decision==='voting' && now<n.closes_at && n.status==='open';
     const closing = n.decision==='provisional' || voting;
@@ -358,8 +418,9 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       <ol class="period-timeline">${timeline}</ol>
       ${details}
       ${note(n.yes+' yes · '+n.no+' no · '+n.abstain+' abstain · '+n.did_not_vote+(voting?' yet to vote':' did not vote')+' · '+n.electorate+' eligible')}
-      ${note('Quorum needs '+threshold+' yes or no votes ('+t.quorum_pct+'%). Approval needs '+t.approval_pct+'% yes among those votes and at least one yes. Abstentions count toward neither.')}
-      ${n.choice?note('Your ballot · '+n.choice):''}
+      ${fair(t)?'':note('Quorum needs '+threshold+' yes or no votes ('+t.quorum_pct+'%). Approval needs '+t.approval_pct+'% yes among those votes and at least one yes. Abstentions count toward neither.')}
+      ${n.invalidated?note('Invalid ballots · '+n.invalidated+' · still in the electorate'):''}
+      ${n.choice?note('Your ballot · '+n.choice+(n.eligible?'':' · no longer counted')):''}
       ${closing?callout('Voting no or missing the vote still allows your deduction. Payment must wait until the opt-out deadline.'):''}
       ${choose}
       ${n.mine?note('You cannot vote on or opt out of your own request.'):''}
@@ -371,7 +432,7 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
     </section>`;
   }
 
-  function evidence(n,active) {
+  function evidence(n,active,t) {
     const path='/needs/'+n.id;
     const assessment={pending:'pending',more:'more information requested',verified:'verified',denied:'verification denied'};
     return `<section class="period-record"><h3>Evidence · ${esc(assessment[n.verification]||n.verification)}</h3>
@@ -382,7 +443,9 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
         ${form(path+'/evidence',reason('New information or alternative evidence','body',10,3000),'Add evidence')}</details>`:''}
       ${n.can_verify?form(path+'/verify',
         note('Check purpose, expense month, amount, evidence or alternative account. Assess any urgent exception separately. Recuse if conflicted. This step alone cannot authorize spending.')+
-        options('Evidence assessment','result',{'':'Choose an outcome',verify:n.urgent?'Verify and allow urgent exception':'Verify evidence',more:'Request more information',deny:'Deny with reasons',recuse:'Recuse myself'})+
+        options('Evidence assessment','result',n.verification==='verified'?
+          {'':'Choose after review',verify:'Replace the disqualified verifier'}:
+          {'':'Choose an outcome',verify:n.urgent&&!fair(t)?'Verify and allow urgent exception':'Verify evidence',more:'Request more information',deny:'Deny with reasons',recuse:'Recuse myself'})+
         reason('Review reason · omit sensitive details'),'Record assessment'):''}
     </section>`;
   }
@@ -406,10 +469,10 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
     const funding=n.total>=n.target?'Fully funded':n.total>=n.minimum?'Minimum reached':n.total?'Partially funded':'Awaiting funds';
     const own=n.mine?actions(n.status==='draft'&&form(path+'/submit',check('Submit this request and reserve '+money(n.chosen)+' from my own funds.'),'Submit draft'),
       n.can_finalize&&!m.blocked&&m.payout_supported!==false&&!sponsorMissing(m)&&(m.destination?.reviewed?
-        form(path+'/finalize-payment',hidden('amount',n.total)+destination(m,true)+check('Finalize '+money(n.total)+' now. This ends the donor cancellation window and requests payment review.'),'Finalize funding','primary'):
+        form(path+'/finalize-payment',hidden('amount',n.total)+destination(m,!(fair(t)&&n.grant))+check('Finalize '+money(n.total)+' now. This ends the donor cancellation window and requests payment review.'),'Finalize funding','primary'):
         destination(m)+link('Check destination',termLink(t)+'/funds')),
       (open||n.status==='draft')&&form(path+'/cancel',check('Cancel this request and release its reservations. Unused commitments remain in the agreement.'),'Cancel request','danger')):'';
-    return `<article class="panel panel-pad period-request">
+    return `<article class="panel panel-pad period-request" data-request="${esc(n.id)}" tabindex="-1">
       <div class="period-actions">${tag(status)} ${n.mine?tag('My request'):''}
       ${n.private?tag('Private withdrawal'):''} ${n.urgent?tag('Urgent review'):''}</div>
       <h2>${esc(n.category)} · ${esc(n.period)}</h2>
@@ -418,17 +481,21 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       ${n.held?callout('A reviewer has placed a hold. Payment cannot proceed until it is cleared.'):''}
       ${n.cooldown_until>now?callout('Unchanged repeat available from '+fmt(n.cooldown_until)+'. You can dispute this decision with new evidence.'):''}
       ${note('Funding deadline · '+fmt(n.deadline)+' · Minimum '+money(n.minimum))}
+      ${n.mine&&n.confirmation_state&&!n.offer?note('Payout confirmation · '+n.confirmation_state):''}
+      ${n.mine&&fair(t)&&open&&n.grant&&!m.destination?.reviewed?actions(link('Review my payment destination',termLink(t)+'/funds')):''}
+      ${n.mine&&n.status==='finalized'?actions(link('Review or cancel unsubmitted payment',termLink(t)+'/funds')):''}
       ${n.status==='uncertain'?callout('Payment outcome unknown. Reserved funds remain protected.'):''}
       ${pairs([['Target',money(n.target)],[n.status==='paid'?'Paid':'Allocated',money(n.total)],[n.status==='draft'?'Self funding chosen':'Self funding',money(n.status==='draft'?n.chosen:n.own)],['Voluntary gifts',money(n.gifts)],['Shared grant',money(n.grant)]])}
       ${n.mine&&n.verification==='verified'?pairs([['Your collective share',money(n.recipient_share)],['Help from others',money(n.net_help)]]):''}
       ${open&&n.verification==='verified'?note(funding+' · '+money(Math.max(0,n.target-n.total))+' short of target'+(!n.private?' · '+money(n.remaining)+' open to pledges':'')):''}
       ${open&&n.verification==='verified'&&n.total<n.minimum?callout('Payment blocked. Another '+money(n.minimum-n.total)+' is needed to reach the minimum before the funding deadline.'):''}
       ${open?sponsor(m):''}
+      ${fair(t)&&n.mine?v6.offer(n,m):''}
       ${ballot(t,n,now)}
-      ${evidence(n,live(d))}
+      ${evidence(n,live(d),t)}
       ${pledge(n,m,t)}
       ${own}
-      ${n.status!=='draft'?actions(debate(t.circle_id,'need',n.id)):''}
+      ${n.status!=='draft'?actions(debate(t.circle_id,'need',n.id,fair(t)?'Report a concern':'Open a private dispute')):''}
     </article>`;
   }
 
@@ -438,12 +505,19 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       note('My personal balance available for gifts · '+money(m.available))+
       actions(live(d)&&link('Request support',termLink(t)+'/ask',true),link('Payments and deposits',termLink(t)+'/funds'),link('Private cases','cases'))+
       loginHint())+
+      (fair(t)&&t.arrangement!=='personal'?pane('My current limits',pairs([
+        ['Available collective aid',money(info.aid.remaining)],['Pending for me',money(info.aid.pending)],
+        ['Used from my budget',money(info.aid.exposure_used)],['Used in '+t.participation.schedule.rolling_days+' days',money(info.aid.rolling_used)],
+        ['My remaining capacity',money(info.aid.capacity)]])+
+        (!info.aid.coverage?callout('Independent review coverage is unavailable. Collective spending is paused.'):'')+
+        (!info.aid.capacity?note('A single empty commitment can block equal shares. You may add funds voluntarily, request a reviewed pause or leave.')+
+          actions(link('My obligations',termLink(t)+'/obligations'),link('Exit options',termLink(t))):'')):'')+
       (info.items.length?steps(info.items.map(n=>request(d,{...n,...n.breakdown,chosen:n.own},m,info.now))):pane('No requests to show',note('Requests you can access will appear here.')))+
       pagination(termLink(t)+'/support',page,info.more);
   }
 
   function scenario() {
-    return heading('Compare arrangements','Run identical synthetic needs under different terms. Results describe only these assumptions. No circle funds or rights change.',link('Circle agreements','terms'))+
+    return heading('Compare arrangements','This historical simulator illustrates policy 5. Policy 6 uses different assessments and caps. No funds or rights change.',link('Circle agreements','terms'))+
       pane('Repeatable scenarios',form('/simulate/terms',amount('Scenario seed','seed',42,0,1000000),'Compare scenarios','primary'))+
       '<div id="period-results" aria-live="polite"></div>';
   }
@@ -523,7 +597,13 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       const group=f.querySelector('[data-for="'+key+'"]');
       if (group) group.disabled=group.hidden=!flag;
     };
+    const budget=f.querySelector('[data-request-pct]');
+    if(budget) budget.textContent=v6.budgetText(Number(nodes.exposure.value),budget.dataset.requestPct,budget.dataset.rollingPct,budget.dataset.days);
     if (f.hasAttribute('data-draft')) {
+      const modern=nodes.policy_version.value==='6';
+      toggle('fair',modern);
+      toggle('legacy',!modern);
+      toggle('caps',modern);
       const arrangement=nodes.arrangement.value;
       toggle('hybrid',arrangement==='hybrid');
       toggle('shared',arrangement!=='personal');
@@ -532,6 +612,8 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       f.querySelector('[data-split]').textContent=pct>0&&pct<100?pct+'% personal · '+(100-pct)+'% committed':'Choose 1–99% for your personal share.';
     }
     if (f.hasAttribute('data-ask')) {
+      const quote=f.querySelector('[data-quote]');
+      if(quote) quote.textContent='';
       const self = nodes.self_only?.checked;
       if (self) nodes.partial.checked=false;
       nodes.partial.disabled=Boolean(self);
@@ -560,6 +642,7 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
 
   async function submit(f,data) {
     const url=f.dataset.path;
+    const request=f.closest('[data-request]')?.dataset.request;
     for (const node of f.querySelectorAll('input[name]:enabled')) {
       const k=node.name;
       if (node.type==='number'||['version','amount','destination_version'].includes(k)) data[k]=Number(data[k]);
@@ -573,6 +656,17 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       data.grant_amount??=f.dataset.ask==='shared'?data.target-data.own:0;
       delete data.self_only;
       data.draft=data.draft==='yes';
+    }
+    if (f.hasAttribute('data-draft')) {
+      data.policy_version=Number(data.policy_version);
+      if(data.policy_version===6) {
+        data.schedule={};
+        const custom=[...timelineFields,...fundingFields].map(([key])=>key);
+        for(const k of ['notice_days','expedited_hours','first','second','full',...custom]) {
+          if(k in data) data.schedule[k]=data[k];
+          delete data[k];
+        }
+      }
     }
     if (url.endsWith('/review-exit')) data.approve = data.approve==='yes';
     const result=await api(url,data);
@@ -592,10 +686,18 @@ export function agreements({state, api, esc, money, heading, showModal, modal, r
       location.replace(location.hash.replace(/\/ask$/,'/support'));
     }
     else if (url.endsWith('/finalize-payment')) location.hash=location.hash.replace(/\/support(\/\d+)?$/,'/funds');
-    else await refresh();
+    else {
+      await refresh();
+      // Keep the changed request in reach on small screens after a ballot, gift or response.
+      if (request) document.querySelector('[data-request="'+CSS.escape(request)+'"]')?.focus();
+    }
     toast('Recorded. Review the updated status.');
   }
   async function click(action,button) {
+    if (action==='period-preview') {
+      await v6.preview(button);
+      return true;
+    }
     if (action==='period-auth') {
       const data=await api('/security');
       if (!button.isConnected) return true;

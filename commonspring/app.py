@@ -314,6 +314,8 @@ def create_app(database_path=None, demo=False, clock=None, secure_cookie=False, 
         return compare_terms(data.seed)
 
     from . import terms, money, support
+    from . import independent
+    independent.add_routes(app,service,auth,sensitive)
     support.add_routes(app,service,auth,sensitive,COOKIE)
     money.add_routes(app,service,payments,auth,sensitive)
     terms.add_routes(app,service,payments,auth,sensitive)

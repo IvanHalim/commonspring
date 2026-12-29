@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 · 30 December 2026
+
+- Added opt-in policy 6, equal whole-rupiah assessments that exclude the applicant, individual exposure budgets, full-electorate voting and cumulative beneficiary ceilings.
+- Added private outside review, emergency decisions, scoped relief, expiring authority, conflicts, time-bounded holds, exact payout offers and fresh checks before dispatch.
+- Added notice-based exits, separate settlement staffing, scheduled deposit evidence, missed-duty reminders, corrections, explicit recovery and independent appeals.
+- Added schema 6 with interrupted-upgrade tests, eight synthetic comparison runs, responsive member and staff journeys, a revised requirements specification and release checks. Policy 5 terms remain usable. Only local synthetic exercises are authorized.
+
 ## 0.5.0 · 17 December 2026
 
 - Replaced anonymous new-period funding with owner commitments, equal frozen shares, free wallet top-ups, voluntary gap funding, tracked payouts and release of each owner's remaining claim.

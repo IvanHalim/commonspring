@@ -161,12 +161,12 @@ class Reconciliation(Billing):
             # Independent synthetic balances aggregate a person's free and committed
             # titles across contracts. The sponsor and historic gifts are outside.
             local_members = dict(c.execute("""SELECT owner,SUM(balance) FROM ownership_totals b
-                JOIN terms t ON t.id=b.term WHERE t.policy_version=5 AND b.owner!='#fee'
+                JOIN terms t ON t.id=b.term WHERE t.policy_version IN (5,6) AND b.owner!='#fee'
                 GROUP BY owner HAVING SUM(balance)!=0"""))
             remote_members = self.p.member_totals(r["end"])
             if local_members != remote_members:
                 self.pay.finding(c,None,"member account difference",digest([local_members,remote_members]),key)
-            if c.execute("""SELECT 1 FROM ownership_totals b JOIN terms t ON t.id=b.term WHERE t.policy_version=5
+            if c.execute("""SELECT 1 FROM ownership_totals b JOIN terms t ON t.id=b.term WHERE t.policy_version IN (5,6)
                 AND (b.committed != COALESCE((SELECT SUM(e.locked) FROM ownership_entries e
                     WHERE e.term=b.term AND e.owner=b.owner),0) OR
                     b.balance != COALESCE((SELECT SUM(e.amount) FROM ownership_entries e

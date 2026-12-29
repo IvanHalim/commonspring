@@ -3,6 +3,7 @@ import json
 from datetime import datetime, timezone
 from .domain import DomainError, uid
 from .provider import canonical
+from . import independent
 
 
 def month(at):
@@ -208,11 +209,12 @@ class Governance:
         return {"recorded":True}
 
     def escalation(self,user,key,data=None):
-        with self.db.transaction(write=data is not None) as c:
+        with self.db.transaction(write=True) as c:
             case=self._case(c,key)
             role=self._case_role(c,case,user)
             if role not in ("filer","review"):
                 raise DomainError("Private escalation unavailable.",404)
+            independent.log_escalation(c,case,user,role,self.now())
             if data:
                 if role=="review" and data.consent:
                     raise DomainError("Only the filing party can record their own sharing consent.",403)

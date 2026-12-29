@@ -1,5 +1,9 @@
 # Recovery after loss of a primary
 
+**Version 6.** Preserve the complete schema 6 database, original provider and account binding, checkpoint sequence and independent evidence. Include accepted limits and month adjustments, the original electorate and funding snapshot, responses, staff changes, exit cutoffs, overdue episodes and appeals in the continuity check. A balance export alone cannot authorize a payout. A historical snapshot remains quarantined. Check the [migration boundary](MIGRATIONS.md) before starting a different version.
+
+In the isolated rehearsal, reconcile each uncertain child and parent under its original ID. A recorded dispatch claim permits lookup only. Verify the exact destination, unexpired authority, vote, independent review, consent and remaining sources before allowing any unsent instruction to proceed. Let the worker catch up once using the current clock, then compare a second pass for duplicate notices, referrals, debits or releases. Confirm that exited owners still have access to claims. A missing external result can outlast closure. The timing measurements below are historical.
+
 ## What is protected
 
 A cash statement can establish a movement. It cannot establish whether a member accepted an agreement, voted, used an allowance or approved that movement. The default disposable demo makes no continuity guarantee. A standalone restored database stays under agreement quarantine. A separate **protected** rehearsal can reconstruct a specific, witnessed point from a portable snapshot and a contiguous series of encrypted, complete SQLite checkpoints.

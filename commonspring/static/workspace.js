@@ -30,7 +30,7 @@ export function workspace({state, api, esc, money, time, heading, showModal, mod
       note('Use a TOTP authenticator for privileged actions. Save your one-use recovery codes separately.')+form('/security/enroll',pw(),'Set up authenticator');
     return heading('Account security',zone())+'<div class="v3-grid">'+pane('Authenticator',verification+'<details><summary>Change password</summary>'+form('/security/password',pw()+field('New password','new_password','password','minlength="12" maxlength="128" autocomplete="new-password" required')+(s.enrolled?otp():''),'Change password and sign out')+'</details>')+
       pane('Active sessions',s.sessions.map(x=>'<p>'+esc(x.current?'This session':'Other session')+' · expires '+time(x.expires_at)+'</p>'+form('/security/sessions/'+x.id+'/revoke',pw(),'Sign out this session')).join(''))+
-      pane('My contribution months','<p><strong>'+p.count+'</strong> credited UTC months</p>'+note('Any positive confirmed amount counts once per person per UTC month across circles. Missing months and approved pauses carry no penalty.')+
+      pane('My contribution months','<p><strong>'+p.count+'</strong> credited UTC months</p>'+note('A positive confirmed contribution earns one recognition credit per UTC month across all circles. An underpaid month can earn a credit without qualifying for collective aid. Check your agreement for actual dues and any private review.')+
       p.periods.map(esc).join(' · ')+p.sources.map(x=>'<p>'+esc(x.period)+' · '+esc(x.origin)+' · '+money(x.remaining)+' remaining of '+money(x.original)+'</p>').join('')+
       p.changes.map(x=>note(x.period+' · '+x.explanation)).join('')+pages('security',page)+link('Ask for a private review','cases'))+
       (s.custodian?identityReview():'')+
@@ -158,7 +158,8 @@ export function workspace({state, api, esc, money, time, heading, showModal, mod
       }
       if (out.account_number) {showModal('Protected test destination',note('Version '+out.version+' · '+out.account_holder_name+' · '+out.account_number));return;}
       if (modal.open) modal.close();
-      toast(endpoint==='/operations/recover'?out.status:'Change recorded.'); await refresh();
+      await refresh();
+      toast(endpoint==='/operations/recover'?out.status:'Change recorded.');
     }
   };
 }
