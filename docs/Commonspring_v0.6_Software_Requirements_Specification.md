@@ -2,11 +2,21 @@
 
 Commonspring v0.6, 30 December 2026
 
+Bahasa Indonesia: [Markdown](Commonspring_v0.6_Software_Requirements_Specification.id.md), [Word](Commonspring_v0.6_Software_Requirements_Specification.id.docx).
+
 ## 1  Product overview
 
 Commonspring is a human company, enabled by technology. It helps people build communities of mutual support. The current focus is financial mutual aid in private circles. Members agree in advance on how to use the money they set aside and how much each can commit. They can see what unused funds remain theirs when the term ends.
 
 The [vision and principles](../VISION.md) explore how people might also share time, skills and goods. Ideas such as organized mentoring and equipment lending fall outside this release. The project would need to specify and approve each proposal before it becomes part of the product.
+
+### People and technology
+
+Commonspring invests in the employees and collaborators who build and support it. Human judgment, creativity and collaboration are central to the company. The [commitment to investing in our people](../VISION.md#investing-in-our-people) describes the trust, responsibility, support and opportunities for growth we want to provide through meaningful ownership, learning and mentorship.
+
+Technology should support people’s capabilities and reduce routine work. The software must preserve the human verification, voting and payment approvals specified in REQ-02, VOT-03 and PAY-02, and the independent human findings and appeals specified in DUE-04 and GOV-02. Automated calculations, limits and deadlines continue to follow the accepted agreement.
+
+AI and LLM features are outside v0.6. Any future proposal requires separate specification and approval. It must keep AI recommendations advisory, prevent model output from substituting for required human approvals or adverse findings, and preserve access to human review and appeal.
 
 ### The problem
 
