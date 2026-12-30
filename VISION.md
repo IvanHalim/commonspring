@@ -1,5 +1,7 @@
 # Commonspring Vision, Mission & Principles
 
+[Bahasa Indonesia](VISION.id.md)
+
 **Commonspring is a human company, enabled by technology.**
 
 ## Vision
@@ -21,6 +23,16 @@ For us as a company, that means listening to people in both positions when we de
 We judge technology by how well it helps people cooperate. Consider a circle that can meet only part of a request. Can the person asking see what help is possible and decide whether it would be useful? Can everyone contributing understand what the decision would cost them? Can someone spot a mistake and reach a person who can put it right?
 
 We want our work to foster trust, dependable support, fair participation and healthy relationships that can withstand disagreement. Members’ answers to questions like these should help us judge our progress.
+
+### Investing in our people
+
+While many companies are turning to LLMs to automate work, we’re choosing a different direction: investing in people.
+
+We believe human judgment, creativity, and collaboration are worth building a company around. We want to give exceptional people the trust, responsibility, and support to do their best work—and keep growing.
+
+This commitment extends to our employees and collaborators. We put it into practice through meaningful ownership, time for learning, mentorship, and a working environment where people can question decisions and contribute ideas.
+
+When we use AI or other automation, we use it to support people’s capabilities and reduce routine work. People remain responsible for the judgment, decisions, and relationships at the heart of Commonspring.
 
 ## Core principles
 
